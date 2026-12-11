@@ -7,6 +7,7 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 ## Como usar
 - Preencha os dados no formulário à esquerda; a prévia das páginas A4 atualiza na hora.
 - **Tipo de proposta:** recarga veicular, instalação (a estação é do cliente e aparece como "fornecida pelo cliente") ou analisador de potência.
+- **Adicionar estação** (em Estação e plataforma) inclui modelos diferentes na mesma proposta, até 6. Requisitos do local, padrão de entrada e transformador somam todas as estações.
 - **Opcionais** (totem, Smart Charging e padrão de entrada): só aparecem na proposta quando marcados, e aparecem como inclusos no valor.
 - O texto do **padrão de entrada** é calculado pela potência e pela quantidade de estações, e pode ser substituído. O valor do padrão é opcional: em branco, a proposta não mostra valor.
 - **Gerar proposta** abre a proposta pronta em outra guia, com os botões **Imprimir** e **Salvar PDF**. Se o navegador bloquear a guia, permita pop-ups para o site.
