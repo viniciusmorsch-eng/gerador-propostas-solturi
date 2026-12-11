@@ -68,12 +68,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .status.err { color: var(--accent); }
 .status:empty { display: none; }
 
-.layout { display: grid; grid-template-columns: minmax(320px, 430px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, min(620px, 42%)); gap: 16px; align-items: start; }
 @media (max-width: 920px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 
 .form {
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px 20px;
-  display: flex; flex-direction: column; min-width: 0;
+  display: flex; flex-direction: column; min-width: 0; container: form / inline-size;
+}
+/* Formulário em duas colunas quando há largura: identificação à esquerda, conteúdo técnico e comercial à direita */
+.form-cols { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 24px; }
+.form-col { display: flex; flex-direction: column; min-width: 0; }
+.form-col + .form-col { border-top: 1px solid var(--line); }
+@container form (min-width: 700px) {
+  .form-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-col + .form-col { border-top: 0; border-left: 1px solid var(--line); padding-left: 24px; }
 }
 @media (min-width: 921px) {
   .form { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--bar-h, 82px) + 10px); max-height: calc(100dvh - var(--bar-h, 82px) - 26px); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -218,13 +226,16 @@ details.sec[open] > summary::after { content: "–"; }
     <button class="btn" id="btn-new" type="button">Nova proposta</button>
     <button class="btn" id="btn-save" type="button">Salvar proposta</button>
     <button class="btn" id="btn-html" type="button" title="Arquivo para abrir no navegador e imprimir">Baixar HTML</button>
-    <button class="btn primary" id="btn-pdf" type="button">Baixar PDF</button>
+    <button class="btn" id="btn-pdf" type="button">Baixar PDF</button>
+    <button class="btn primary" id="btn-gerar" type="button" title="Abre a proposta pronta em outra guia, para salvar em PDF ou imprimir">Gerar proposta ↗</button>
   </div>
   <div class="status" id="status" role="status" aria-live="polite" style="flex-basis:100%"></div>
 </div>
 
 <div class="layout">
   <form class="form" id="form" autocomplete="off" novalidate>
+   <div class="form-cols">
+   <div class="form-col">
     <details class="sec" open>
       <summary>Propostas salvas</summary>
       <input type="search" id="saved-busca" class="saved-busca" placeholder="Buscar por número ou cliente" aria-label="Buscar proposta salva">
@@ -261,6 +272,8 @@ details.sec[open] > summary::after { content: "–"; }
       </div>
     </details>
 
+   </div>
+   <div class="form-col">
     <details class="sec" data-tipo="analisador" open>
       <summary>Medição</summary>
       <div class="fields">
@@ -371,6 +384,8 @@ details.sec[open] > summary::after { content: "–"; }
         <span class="hint full">O payback é calculado sobre o valor total da proposta.</span>
       </div>
     </details>
+   </div>
+   </div>
   </form>
 
   <section class="preview" id="preview" aria-label="Prévia da proposta"></section>
@@ -1374,18 +1389,56 @@ details.sec[open] > summary::after { content: "–"; }
     } finally { host.innerHTML = ""; btnPdf.disabled = false; btnPdf.textContent = old; }
   });
 
-  btnHtml.addEventListener("click", async function () {
-    if (!downloads) return;
+  /* Documento completo da proposta: abre em outra guia (Gerar proposta) ou vira o arquivo do Baixar HTML.
+     Barra no topo com Imprimir e Salvar PDF; a barra some na impressão. */
+  function propostaDoc(pages) {
     const css = Array.from(document.querySelectorAll("style")).map(function (s) { return s.textContent; }).join("\n");
     const pageCss = css.slice(css.indexOf("/* ===== Folhas"));
-    const doc = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + esc(fileBase()) + '</title>' +
+    const title = esc(fileBase());
+    const pdfName = JSON.stringify(fileBase() + ".pdf").replace(/</g, "\\u003c");
+    return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title>' +
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap">' +
-      '<style>@page{size:A4;margin:0}html,body{margin:0;background:#888}body{display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px 0}' +
-      '@media print{body{background:none;padding:0;gap:0;display:block}.pg{page-break-after:always;break-after:page;zoom:1}}' +
+      '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>' +
+      '<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>' +
+      '<style>@page{size:A4;margin:0}html,body{margin:0;background:#8A8F9C}body{display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 0 24px}' +
+      '.tb{position:sticky;top:0;z-index:9;align-self:stretch;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:10px 20px;background:#1A1E29;color:#E5E8F1;font:600 14px Manrope,system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25)}' +
+      '.tb span{min-width:0}.tb div{display:flex;flex-wrap:wrap;gap:8px}' +
+      '.tb button{font:inherit;font-size:13px;min-height:40px;padding:0 18px;border-radius:8px;border:1px solid #2D3345;background:#141823;color:#E5E8F1;cursor:pointer}' +
+      '.tb button.p{background:#F0A060;border-color:#F0A060;color:#1A1E29}.tb button[disabled]{opacity:.6;cursor:wait}' +
+      '.pg{box-shadow:0 6px 24px rgba(15,20,40,.25)}' +
+      '@media print{.tb{display:none}html,body{background:none}body{display:block;padding:0}.pg{box-shadow:none;width:210mm!important;height:296.8mm!important;break-after:page;page-break-after:always}.pg:last-of-type{break-after:auto;page-break-after:auto}}' +
       '*{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box}' + pageCss + '</style></head><body>' +
-      buildPages().map(function (p) { return p.html; }).join("") + '</body></html>';
-    try { await downloads.save({ filename: fileBase() + ".html", data: doc }); say("Arquivo HTML salvo. Abra no navegador e use Imprimir › Salvar como PDF."); }
+      '<div class="tb"><span>' + title + '</span><div><button type="button" id="b-print">Imprimir</button><button type="button" class="p" id="b-pdf">Salvar PDF</button></div></div>' +
+      pages.map(function (p) { return p.html; }).join("") +
+      '<script>(function(){var F=' + pdfName + ';' +
+      'document.getElementById("b-print").onclick=function(){window.print()};' +
+      'document.getElementById("b-pdf").onclick=async function(){var b=this,t=b.textContent;if(!window.html2canvas||!window.jspdf){window.print();return}' +
+      'b.disabled=true;b.textContent="Gerando PDF…";var h=document.createElement("div");h.style.cssText="position:fixed;left:-12000px;top:0;width:794px";' +
+      'h.innerHTML=Array.prototype.map.call(document.querySelectorAll("body > .pg"),function(e){return e.outerHTML}).join("");document.body.appendChild(h);' +
+      'try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;var pdf=new window.jspdf.jsPDF({unit:"mm",format:"a4",compress:true}),els=h.querySelectorAll(".pg");' +
+      'for(var i=0;i<els.length;i++){var c=await window.html2canvas(els[i],{scale:2,backgroundColor:"#FFFFFF",logging:false,width:794,height:1123,windowWidth:794});if(i>0)pdf.addPage("a4","portrait");pdf.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",0,0,210,297)}' +
+      'pdf.save(F);b.textContent=t}catch(e){b.textContent="Falhou: use Imprimir";setTimeout(function(){b.textContent=t},4000)}finally{h.remove();b.disabled=false}};' +
+      '})();<\/script></body></html>';
+  }
+
+  btnHtml.addEventListener("click", async function () {
+    if (!downloads) return;
+    try { await downloads.save({ filename: fileBase() + ".html", data: propostaDoc(buildPages()) }); say("Arquivo HTML salvo. Abra no navegador e use Imprimir ou Salvar PDF."); }
     catch (e) { handleSaveErr(e); }
+  });
+
+  /* Gerar proposta: abre a proposta pronta em outra guia do navegador */
+  document.getElementById("btn-gerar").addEventListener("click", function () {
+    let w = null;
+    try { w = window.open("", "_blank"); } catch (e) { w = null; }
+    if (!w) { say("O navegador bloqueou a nova guia. Permita pop-ups para este site ou use “Baixar HTML”.", true); return; }
+    try {
+      w.document.open(); w.document.write(propostaDoc(buildPages())); w.document.close();
+      say("Proposta Nº " + (state.numero || "—") + " aberta em outra guia.");
+    } catch (e) {
+      try { w.close(); } catch (x) { /* guia já fechada */ }
+      say("Não foi possível montar a proposta na nova guia. Use “Baixar HTML”.", true);
+    }
   });
 
   fillForm();
