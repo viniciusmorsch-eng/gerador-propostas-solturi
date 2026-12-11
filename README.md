@@ -12,6 +12,8 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 - O texto do **padrão de entrada** é calculado pela potência e pela quantidade de estações, e pode ser substituído. O valor do padrão é opcional: em branco, a proposta não mostra valor.
 - **Gerar proposta** abre a proposta pronta em outra guia, com os botões **Imprimir** e **Salvar PDF**. Se o navegador bloquear a guia, permita pop-ups para o site.
 - **Baixar PDF** gera o arquivo direto no navegador. **Baixar HTML** gera um arquivo para abrir e imprimir (Ctrl+P › Salvar como PDF).
+- **Ajuste de valores** abre a tabela de preços: valor por unidade de cada estação WEMOB, dos totens (pequeno: 7,4 a 46 kW CA; médio: 30 e 40 kW CC; grande: 60 e 80 kW CC) e dos padrões de entrada. A tabela fica salva na planilha como o registro Nº 1, do tipo "precos" (não apagar).
+- Com **Calcular pelo ajuste de valores** marcado (padrão nas propostas novas), o valor total é a soma de estações + um totem por estação + padrão escolhido + infraestrutura e serviços. Cada proposta guarda os preços da época: mudar a tabela não altera propostas já salvas.
 - **Salvar proposta** grava a proposta na planilha Google "Propostas Solturi" (uma linha por proposta). Qualquer navegador ou computador que abrir o site vê a mesma lista, que atualiza a cada 30 segundos.
 - Se dois usuários tentarem salvar o mesmo número ao mesmo tempo, a segunda proposta é salva automaticamente com o próximo número livre.
 - A numeração começa em 203 e segue a partir da maior proposta salva.
