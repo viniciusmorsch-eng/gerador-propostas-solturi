@@ -114,6 +114,22 @@ details.sec[open] > summary::after { content: "–"; }
 .mod-letter { flex: none; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--accent); }
 .mod-head input { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; }
 .mod .f input, .mod .f select { background: var(--panel); }
+/* Ajuste de valores: painel com a tabela de preços */
+dialog.precos { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); }
+dialog.precos::backdrop { background: rgba(8, 10, 16, .55); }
+.pz-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.pz-head strong { font-size: 16px; color: var(--navy); }
+.pz-body { padding: 0 18px 18px; }
+.pz-sec h3 { margin: 18px 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--navy); }
+.pz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+@media (max-width: 620px) { .pz-grid { grid-template-columns: minmax(0, 1fr); } }
+.pz-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px; align-items: center; gap: 10px; }
+.pz-row span { font-size: 13px; font-weight: 600; }
+.pz-row small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.pz-row input, .pz-pad input { width: 100%; min-height: 38px; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--field); }
+.pz-row input, .pz-pad input.v { text-align: right; font-variant-numeric: tabular-nums; }
+.pz-pad { display: grid; grid-template-columns: minmax(0, 1fr) 140px 36px; gap: 8px; align-items: center; }
+.pz-foot { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 18px; background: var(--panel); border-top: 1px solid var(--line); }
 .mod textarea { width: 100%; min-height: 72px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); resize: vertical; line-height: 1.45; }
 .mod-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .icon-btn { min-width: 36px; min-height: 36px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--muted); }
@@ -226,6 +242,7 @@ details.sec[open] > summary::after { content: "–"; }
     <span id="bar-sub">Proposta comercial · recarga veicular</span>
   </div>
   <div class="actions">
+    <button class="btn" id="btn-precos" type="button" title="Tabela de preços de estações, totens e padrões de entrada">Ajuste de valores</button>
     <button class="btn" id="btn-new" type="button">Nova proposta</button>
     <button class="btn" id="btn-save" type="button">Salvar proposta</button>
     <button class="btn" id="btn-html" type="button" title="Arquivo para abrir no navegador e imprimir">Baixar HTML</button>
@@ -351,16 +368,21 @@ details.sec[open] > summary::after { content: "–"; }
         <div class="f full" id="totem-campos"><label for="f-totemdesc">Descrição do totem</label><input id="f-totemdesc" data-k="totemDesc"></div>
         <label class="check full" for="f-smart"><input type="checkbox" id="f-smart" data-k="smart"> Smart Charging</label>
         <label class="check full" for="o-padrao"><input type="checkbox" id="o-padrao" data-k="opc.padrao"> Padrão de entrada</label>
+        <div class="f full" id="padrao-id-campo"><label for="o-padrao-id">Padrão</label><select id="o-padrao-id" data-k="opc.padraoId"></select>
+          <span class="hint" id="padrao-sugestao"></span></div>
         <div class="f full" id="padrao-desc-campo"><label for="o-padrao-desc">Descrição do padrão de entrada</label><textarea id="o-padrao-desc" data-k="opc.padraoDesc" style="min-height:72px"></textarea>
           <span class="hint">Em branco, a proposta usa o texto calculado pela potência e pela quantidade de estações (o texto de exemplo no campo).</span></div>
-        <div class="f" id="padrao-valor-campo"><label for="o-padrao-valor">Valor do padrão (R$, opcional)</label><input id="o-padrao-valor" data-k="opc.padraoValor" inputmode="decimal" placeholder="Ex.: 4.800,00"></div>
-        <span class="hint" id="padrao-valor-hint" style="align-self:end;padding-bottom:10px">Em branco, a proposta não mostra o valor do padrão.</span>
+        <div class="f" id="padrao-valor-campo"><label for="o-padrao-valor">Valor do padrão (R$)</label><input id="o-padrao-valor" data-k="opc.padraoValor" inputmode="decimal" placeholder="Ex.: 4.800,00"></div>
+        <span class="hint" id="padrao-valor-hint" style="align-self:end;padding-bottom:10px">Em branco, usa o valor da tabela. Sem valor, a proposta não mostra o valor do padrão.</span>
       </div>
     </details>
 
     <details class="sec" data-tipo="recarga">
       <summary>Valor e condições</summary>
       <div class="fields">
+        <label class="check full" for="f-vauto"><input type="checkbox" id="f-vauto" data-k="valorAuto"> Calcular pelo ajuste de valores</label>
+        <div class="f full" id="vauto-campos"><label for="f-infraval">Infraestrutura e serviços (R$)</label><input id="f-infraval" data-k="infraValor" inputmode="decimal" placeholder="Ex.: 12.500,00">
+          <span class="hint" id="vauto-resumo"></span></div>
         <div class="f"><label for="f-valor">Valor total (R$)</label><input id="f-valor" data-k="valor" inputmode="decimal" placeholder="188.946,00"></div>
         <div class="f"><label for="f-abr">O valor se refere a</label>
           <select id="f-abr" data-k="abrangencia"><option value="">Não informar</option><option value="todo">Todo o empreendimento</option><option value="bloco">Cada bloco ou torre</option><option value="unidade">Cada unidade (casa ou apartamento)</option><option value="vaga">Cada vaga</option><option value="estacao">Cada estação de recarga</option></select></div>
@@ -410,6 +432,24 @@ details.sec[open] > summary::after { content: "–"; }
 </div>
 
 <div id="export-host" aria-hidden="true"></div>
+
+<dialog class="precos" id="dlg-precos" aria-labelledby="pz-titulo">
+  <div class="pz-head">
+    <div><strong id="pz-titulo">Ajuste de valores</strong><div class="hint">Preços usados no cálculo do valor total. A tabela fica salva junto com as propostas e vale para todos os computadores.</div></div>
+    <button class="icon-btn" type="button" id="pz-fechar" aria-label="Fechar">✕</button>
+  </div>
+  <div class="pz-body">
+    <section class="pz-sec"><h3>Estações · valor por unidade</h3><div class="pz-grid" id="pz-est"></div></section>
+    <section class="pz-sec"><h3>Totens · valor por unidade</h3><div class="pz-grid" id="pz-tot"></div>
+      <p class="hint" style="margin:10px 0 0">A proposta soma um totem por estação, pelo tamanho da estação. A estação de 120 kW não entra em nenhum tamanho e fica sem totem.</p></section>
+    <section class="pz-sec"><h3>Padrões de entrada</h3><div id="pz-pad" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div style="margin-top:10px"><button class="btn small" type="button" id="pz-addpad">Adicionar padrão</button></div></section>
+  </div>
+  <div class="pz-foot">
+    <span class="status" id="pz-status" role="status" aria-live="polite"></span>
+    <div class="actions"><button class="btn" type="button" id="pz-cancelar">Cancelar</button><button class="btn primary" type="button" id="pz-salvar">Salvar tabela</button></div>
+  </div>
+</dialog>
 
 <datalist id="dl-tipo"><option value="Condomínio residencial"><option value="Comercial"><option value="Posto de combustível"><option value="Farmácia"><option value="Estacionamento"><option value="Centro comercial"><option value="Hotel"><option value="Indústria"></datalist>
 <datalist id="dl-alim"><option value="Trifásica 380 V"><option value="Trifásica 220 V"><option value="Monofásica 220 V"><option value="Bifásica 220 V"></datalist>
@@ -464,7 +504,11 @@ details.sec[open] > summary::after { content: "–"; }
       carregador: true,
       totem: false,
       totemDesc: "Totem de piso para fixação da estação de recarga",
-      opc: { padrao: false, padraoDesc: "", padraoValor: "" },
+      opc: { padrao: false, padraoId: "", padraoDesc: "", padraoValor: "" },
+      valorAuto: true,
+      infraValor: "",
+      tabela: null,
+      tabelaFixa: false,
       modulos: [
         { titulo: "Infraestrutura elétrica", itens: "Quadro dedicado às estações de recarga\nProteções: disjuntores, DR tipo B e DPS\nCabos, eletrodutos e aterramento", incluso: true },
         { titulo: "Estação de recarga", itens: "", incluso: true, auto: true },
@@ -542,6 +586,8 @@ details.sec[open] > summary::after { content: "–"; }
     ["rep", "site", "estacao", "retorno", "an", "opc"].forEach(function (k) { out[k] = Object.assign({}, b[k], (s && s[k]) || {}); });
     if (!s || !s.estacao || s.estacao.modelo == null) out.estacao.modelo = detectModelo(out.estacao);
     out.estacoesExtra = (Array.isArray(s && s.estacoesExtra) ? s.estacoesExtra : []).map(function (e) { return Object.assign({}, EST_VAZIA, e || {}); });
+    if (s && s.valorAuto == null) out.valorAuto = false; /* propostas antigas: valor total digitado */
+    out.tabela = out.tabela ? normPrecos(out.tabela) : null;
     if (!Array.isArray(out.modulos) || !out.modulos.length) out.modulos = b.modulos;
     out.itens = Object.assign({}, b.itens, (s && s.itens) || {});
     if (out.infraComumTexto === "Esta proposta trata da instalação da infraestrutura elétrica comum do prédio, que atende às áreas comuns e prepara as vagas de garagem para receber estações de recarga de veículos elétricos.") out.infraComumTexto = b.infraComumTexto;
@@ -565,7 +611,35 @@ details.sec[open] > summary::after { content: "–"; }
   if (!state) state = blank(null);
   let nextNumber = FIRST_NUMBER;
 
-  function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) { /* sem armazenamento local */ } }
+  /* ---------- tabela de preços (Ajuste de valores) ----------
+     Fica salva junto com as propostas, como o registro Nº 1 do tipo "precos".
+     Cada proposta guarda uma cópia (state.tabela): propostas salvas não mudam quando a tabela muda. */
+  const PRECOS_NUM = 1, PRECOS_CACHE = "solturi-tabela-precos-v1";
+  const TOTEM_CAT = { ac7: "pequeno", ac23: "pequeno", ac46: "pequeno", dc30: "medio", dc40: "medio", dc60: "grande", dc80: "grande" };
+  const TOTENS = [["pequeno", "Totem pequeno", "Estações de 7,4 a 46 kW (CA)"], ["medio", "Totem médio", "Estações de 30 e 40 kW (CC)"], ["grande", "Totem grande", "Estações de 60 e 80 kW (CC)"]];
+  function precosPadrao() {
+    return {
+      estacoes: { ac7: "", ac23: "", ac46: "", dc30: "", dc40: "", dc60: "", dc80: "", dc120: "" },
+      totens: { pequeno: "", medio: "", grande: "" },
+      padroes: [["mono40", "Monofásico 40 A"], ["tri50", "Trifásico 50 A"], ["tri63", "Trifásico 63 A"], ["tri70", "Trifásico 70 A"], ["tri80", "Trifásico 80 A"], ["tri100", "Trifásico 100 A"], ["tri125", "Trifásico 125 A"]]
+        .map(function (p) { return { id: p[0], nome: p[1], valor: "" }; }),
+      atualizadoEm: ""
+    };
+  }
+  function normPrecos(p) {
+    const b = precosPadrao(); p = p || {};
+    return {
+      estacoes: Object.assign({}, b.estacoes, p.estacoes || {}),
+      totens: Object.assign({}, b.totens, p.totens || {}),
+      padroes: Array.isArray(p.padroes) ? p.padroes.map(function (x) { return { id: String((x && x.id) || newUid()), nome: String((x && x.nome) || ""), valor: String((x && x.valor) || "") }; }) : b.padroes,
+      atualizadoEm: String(p.atualizadoEm || "")
+    };
+  }
+  let precos = (function () { try { const raw = localStorage.getItem(PRECOS_CACHE); if (raw) return normPrecos(JSON.parse(raw)); } catch (e) { /* sem cache */ } return normPrecos(null); })();
+  function clonePrecos() { return JSON.parse(JSON.stringify(precos)); }
+  if (state.valorAuto && !state.tabela) state.tabela = clonePrecos();
+
+  function saveDraft() { syncValor(); try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) { /* sem armazenamento local */ } }
 
   /* ---------- derived ---------- */
   /* estações: a primeira fica em state.estacao e as demais em state.estacoesExtra */
@@ -612,8 +686,59 @@ details.sec[open] > summary::after { content: "–"; }
   /* módulos como aparecem na proposta: na instalação, a estação vira "do cliente" */
   function modsView() { return visibleModules().map(function (m) { return m.auto && isInst() ? Object.assign({}, m, { incluso: false, cliente: true }) : m; }); }
   /* opcionais: valor próprio, fora do valor total */
+  function tabelaAtual() { return state.tabela || precos; }
+  function padraoSel() { const id = state.opc.padraoId; return id ? tabelaAtual().padroes.find(function (p) { return p.id === id; }) || null : null; }
+  function padraoValorNum() {
+    const typed = num(state.opc.padraoValor); if (!isNaN(typed)) return typed;
+    const p = padraoSel(); return p ? num(p.valor) : NaN;
+  }
+  function modeloKey(e) { return e.modelo && ESTACOES[e.modelo] ? e.modelo : detectModelo(e); }
+  function totemCat(e) {
+    const k = modeloKey(e); if (TOTEM_CAT[k]) return TOTEM_CAT[k];
+    if (k) return "";
+    const kw = kwOf(e); if (!(kw > 0)) return "";
+    if (e.corrente !== "CC") return kw <= 46 ? "pequeno" : "";
+    return kw >= 30 && kw <= 40 ? "medio" : kw >= 60 && kw <= 80 ? "grande" : "";
+  }
+  /* valor total = estações + totens + padrão (da tabela da proposta) + infraestrutura e serviços */
+  function composicao() {
+    const t = state.tabela; if (!t) return null;
+    let est = 0, tot = 0; const falta = [];
+    if (hasCharger()) allStations().forEach(function (e) {
+      const q = qtyOf(e);
+      if (supplied()) {
+        const k = modeloKey(e), v = k ? num(t.estacoes[k]) : NaN;
+        if (isNaN(v)) falta.push("estação de " + (String(e.potencia || "").trim() || "[potência]")); else est += v * q;
+      }
+      if (state.totem) {
+        const c = totemCat(e), v = c ? num(t.totens[c]) : NaN;
+        if (c && isNaN(v)) falta.push(TOTENS.find(function (x) { return x[0] === c; })[1].toLowerCase()); else if (c) tot += v * q;
+      }
+    });
+    let pad = 0;
+    if (state.opc.padrao) { const v = padraoValorNum(); if (isNaN(v)) falta.push(state.opc.padraoId ? "padrão de entrada" : "padrão de entrada (escolha na lista)"); else pad = v; }
+    const infra = num(state.infraValor);
+    return { est: est, tot: tot, pad: pad, infra: isNaN(infra) ? 0 : infra, total: est + tot + pad + (isNaN(infra) ? 0 : infra), falta: Array.from(new Set(falta)) };
+  }
+  function syncValor() {
+    if (!state.valorAuto || state.tipo === "analisador") return;
+    const c = composicao(); if (c) state.valor = fmt(c.total, 2);
+  }
+  function resumoValor(c) {
+    const parts = [];
+    if (supplied()) parts.push("Estações " + money(c.est, 2));
+    if (state.totem) parts.push("Totens " + money(c.tot, 2));
+    if (state.opc.padrao) parts.push("Padrão " + money(c.pad, 2));
+    parts.push("Infraestrutura e serviços " + money(c.infra, 2));
+    return parts.join(" · ") + (c.falta.length ? ". Sem valor na tabela: " + c.falta.join(", ") + "." : "");
+  }
   function padraoCalc() {
     const c = calcEntrada();
+    const p = padraoSel(), nomeP = p ? String(p.nome || "").trim() : "";
+    if (nomeP) return {
+      longo: "Adequação do padrão de entrada: " + nomeP + (c ? ", para " + kwTxt(c.total) + " de recarga (" + joinE(c.resumo) + ")" : "") + ".",
+      curto: nomeP + (c ? ", para " + kwTxt(c.total) + " de recarga" : "") + "."
+    };
     if (!c) return "";
     return { longo: "Adequação do padrão de entrada para ligação " + c.lig + ", com disjuntor geral de " + c.disj + " A, dimensionado para " + kwTxt(c.total) + " de recarga (" + joinE(c.resumo) + ").",
              curto: "Ligação " + c.lig + ", disjuntor geral de " + c.disj + " A, para " + kwTxt(c.total) + " de recarga." };
@@ -621,7 +746,7 @@ details.sec[open] > summary::after { content: "–"; }
   const PADRAO_SEM_POT = "Adequação do padrão de entrada, dimensionada pela potência das estações de recarga.";
   function padraoDesc() { const c = padraoCalc(); return String(state.opc.padraoDesc || "").trim() || (c ? c.longo : PADRAO_SEM_POT); }
   function padraoCurto() { const c = padraoCalc(); return String(state.opc.padraoDesc || "").trim() || (c ? c.curto : PADRAO_SEM_POT); }
-  function padraoValorTxt() { const v = num(state.opc.padraoValor); return isNaN(v) ? "" : money(v, 2); }
+  function padraoValorTxt() { const v = padraoValorNum(); return isNaN(v) ? "" : money(v, 2); }
   function opcionais() {
     const arr = [];
     if (state.opc.padrao) arr.push({ titulo: "Padrão de entrada", desc: padraoDesc(), curto: padraoCurto(), valor: padraoValorTxt() });
@@ -1238,6 +1363,7 @@ details.sec[open] > summary::after { content: "–"; }
   const preview = document.getElementById("preview");
   function scale() { const w = preview.clientWidth - 32; return Math.max(0.2, Math.min(1, w / PAGE_W)); }
   function render() {
+    syncValor();
     const s = scale();
     const pages = buildPages();
     preview.innerHTML = pages.map(function (p, i) {
@@ -1245,6 +1371,16 @@ details.sec[open] > summary::after { content: "–"; }
     }).join("");
     document.getElementById("bar-sub").textContent = "Proposta Nº " + (state.numero || "—") + " · " + (state.tipo === "analisador" ? "Analisador de potência · " : isInst() ? "Instalação · " : "Recarga veicular · ") + (String(state.cliente || "").trim() || "novo cliente");
     const pd = document.getElementById("o-padrao-desc"); if (pd) { const c = padraoCalc(); pd.placeholder = c ? c.longo : "Preencha a potência da estação para calcular o padrão de entrada."; }
+    const ce = calcEntrada();
+    document.getElementById("padrao-sugestao").textContent = ce ? "Pelo cálculo das estações: ligação " + ce.lig + ", disjuntor geral de " + ce.disj + " A." : "";
+    const ps = padraoSel(), pvi = document.getElementById("o-padrao-valor"), psv = ps ? num(ps.valor) : NaN;
+    pvi.placeholder = !isNaN(psv) ? "Tabela: " + fmt(psv, 2) : "Ex.: 4.800,00";
+    const fv = document.getElementById("f-valor"), auto = !!state.valorAuto;
+    fv.readOnly = auto;
+    if (auto && document.activeElement !== fv) fv.value = state.valor || "";
+    document.getElementById("vauto-campos").hidden = !auto;
+    const cv = auto ? composicao() : null;
+    document.getElementById("vauto-resumo").textContent = cv ? resumoValor(cv) : "";
   }
   let rq = 0;
   function schedule() { if (rq) return; rq = requestAnimationFrame(function () { rq = 0; render(); }); }
@@ -1259,12 +1395,21 @@ details.sec[open] > summary::after { content: "–"; }
     document.getElementById("carr-wrap").hidden = isInst();
     document.getElementById("inst-hint").hidden = !isInst();
   }
+  function renderPadraoOpts() {
+    const sel = document.getElementById("o-padrao-id");
+    sel.innerHTML = '<option value="">Escolha o padrão</option>' + tabelaAtual().padroes.filter(function (p) { return String(p.nome || "").trim(); }).map(function (p) {
+      const v = num(p.valor); return '<option value="' + esc(p.id) + '">' + esc(p.nome) + (isNaN(v) ? "" : " · " + esc(money(v, 2))) + '</option>';
+    }).join("");
+    sel.value = state.opc.padraoId || "";
+  }
   function syncOpc() {
+    document.getElementById("padrao-id-campo").hidden = !state.opc.padrao;
     document.getElementById("totem-campos").hidden = !state.totem;
     ["padrao-desc-campo", "padrao-valor-campo", "padrao-valor-hint"].forEach(function (id) { document.getElementById(id).hidden = !state.opc.padrao; });
   }
   function fillForm() {
     applyTipo();
+    renderPadraoOpts();
     form.querySelectorAll("[data-k]").forEach(function (el) {
       const v = getPath(state, el.dataset.k);
       if (el.type === "checkbox") el.checked = !!v; else el.value = v == null ? "" : v;
@@ -1282,6 +1427,7 @@ details.sec[open] > summary::after { content: "–"; }
       if (el.dataset.k === "numero") state.numeroAuto = false;
       if (el.dataset.k === "carregador") renderMods();
       if (el.dataset.k === "totem" || el.dataset.k === "opc.padrao") syncOpc();
+      if (el.dataset.k === "valorAuto" && el.checked && !state.tabela) state.tabela = clonePrecos();
       if (el.dataset.k === "estacao.modelo" && ESTACOES[el.value]) { Object.assign(state.estacao, ESTACOES[el.value]); if (!String(state.estacao.linha || "").trim()) state.estacao.linha = "WEMOB WEG"; requisitos(); fillForm(); }
       document.getElementById("trafo-aviso").hidden = !needTrafo();
       if ((el.dataset.k === "estacao.qtd" && ESTACOES[state.estacao.modelo]) || el.dataset.k === "site.tensao") { requisitos(); ["f-alim", "f-pdisp", "f-circ", "f-pontos", "f-trafo"].forEach(function (id) { const f = document.getElementById(id); f.value = getPath(state, f.dataset.k) || ""; }); }
@@ -1485,7 +1631,10 @@ details.sec[open] > summary::after { content: "–"; }
     if (!db) db = API_URL ? remoteDb(API_URL) : localDb();
     if (!db) { renderSaved(); return; }
     db.collection("propostas").orderBy("numero", "desc").limit(200).onSnapshot(function (snap) {
-      savedDocs = snap.docs.map(function (d) { return d.data(); }).filter(Boolean);
+      const docsAll = snap.docs.map(function (d) { return d.data(); }).filter(Boolean);
+      const cfg = docsAll.find(function (d) { return d.tipo === "precos"; });
+      savedDocs = docsAll.filter(function (d) { return d.tipo !== "precos"; });
+      if (cfg && cfg.state) { const np = normPrecos(cfg.state); if (JSON.stringify(np) !== JSON.stringify(precos)) setPrecos(np, true); }
       const max = savedDocs.reduce(function (a, d) { const n = parseInt(d.numero, 10); return isNaN(n) ? a : Math.max(a, n); }, FIRST_NUMBER - 1);
       nextNumber = Math.max(FIRST_NUMBER, max + 1);
       if (state.numeroAuto && String(state.numero) !== String(nextNumber)) { state.numero = String(nextNumber); fillForm(); render(); saveDraft(); }
@@ -1497,6 +1646,8 @@ details.sec[open] > summary::after { content: "–"; }
     if (!db) { say("O armazenamento não está disponível nesta visualização. Use “Baixar PDF” para guardar a proposta.", true); return; }
     const n = parseInt(state.numero, 10);
     if (isNaN(n)) { say("Informe um número de proposta válido antes de salvar.", true); return; }
+    if (n === PRECOS_NUM) { say("O Nº " + PRECOS_NUM + " é reservado para a tabela de preços. Use outro número.", true); return; }
+    state.tabelaFixa = true;
     const body = { numero: n, tipo: state.tipo === "analisador" || state.tipo === "instalacao" ? state.tipo : "recarga", cliente: String(state.cliente || ""), valor: String(state.valor || ""), emissao: String(state.emissao || ""), atualizadoEm: new Date().toISOString(), uid: state.uid, state: JSON.parse(JSON.stringify(Object.assign({}, state, { numeroAuto: false }))) };
     try { await db.doc("propostas/" + n).set(body); state.numeroAuto = false; dirty = false; saveDraft(); say("Proposta Nº " + n + " salva."); }
     catch (e) {
@@ -1518,8 +1669,72 @@ details.sec[open] > summary::after { content: "–"; }
     clearTimeout(newArmed); newArmed = 0; btnNew.textContent = "Nova proposta";
     const keepTipo = state.tipo;
     state = blank(nextNumber); state.tipo = keepTipo === "analisador" || keepTipo === "instalacao" ? keepTipo : "recarga";
+    state.tabela = clonePrecos();
     dirty = false; saveDraft(); fillForm(); render();
     say("Nova proposta Nº " + state.numero + " com emissão em " + state.emissao + ".");
+  });
+
+  /* ---------- ajuste de valores: painel ---------- */
+  function setPrecos(p, doServidor) {
+    precos = normPrecos(p);
+    try { localStorage.setItem(PRECOS_CACHE, JSON.stringify(precos)); } catch (e) { /* sem cache */ }
+    if (state.valorAuto && (!doServidor || !state.tabelaFixa)) state.tabela = clonePrecos();
+    renderPadraoOpts(); saveDraft(); schedule();
+  }
+  const dlg = document.getElementById("dlg-precos"), pzStatus = document.getElementById("pz-status");
+  let pzRasc = null;
+  function pzSay(msg, err) { pzStatus.textContent = msg; pzStatus.className = "status" + (err ? " err" : ""); }
+  function pzRow(lbl, sub, attrs, val) {
+    return '<label class="pz-row"><span>' + lbl + (sub ? '<small>' + sub + '</small>' : '') + '</span><input ' + attrs + ' inputmode="decimal" placeholder="0,00" value="' + esc(val) + '"></label>';
+  }
+  function pzRender() {
+    document.getElementById("pz-est").innerHTML = Object.keys(ESTACOES).map(function (k) {
+      const e = ESTACOES[k], c = TOTEM_CAT[k];
+      return pzRow("WEMOB " + esc(e.potencia) + " " + (e.corrente === "CC" ? "DC" : "AC"), c ? "Usa " + TOTENS.find(function (x) { return x[0] === c; })[1].toLowerCase() : "Sem totem", 'data-pz="est" data-k="' + k + '" aria-label="Valor da estação WEMOB ' + esc(e.potencia) + '"', pzRasc.estacoes[k]);
+    }).join("");
+    document.getElementById("pz-tot").innerHTML = TOTENS.map(function (t) {
+      return pzRow(t[1], t[2], 'data-pz="tot" data-k="' + t[0] + '" aria-label="Valor do ' + t[1].toLowerCase() + '"', pzRasc.totens[t[0]]);
+    }).join("");
+    document.getElementById("pz-pad").innerHTML = pzRasc.padroes.map(function (p, i) {
+      return '<div class="pz-pad"><input data-pz="padn" data-i="' + i + '" aria-label="Nome do padrão ' + (i + 1) + '" placeholder="Ex.: Trifásico 63 A" value="' + esc(p.nome) + '">' +
+        '<input class="v" data-pz="padv" data-i="' + i + '" aria-label="Valor do padrão ' + (i + 1) + '" inputmode="decimal" placeholder="0,00" value="' + esc(p.valor) + '">' +
+        '<button type="button" class="icon-btn" data-pzdel="' + i + '" aria-label="Remover padrão ' + (i + 1) + '">✕</button></div>';
+    }).join("") || '<p class="hint" style="margin:0">Nenhum padrão cadastrado.</p>';
+  }
+  document.getElementById("btn-precos").addEventListener("click", function () {
+    pzRasc = clonePrecos(); pzSay(""); pzRender();
+    if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+  });
+  function pzFechar() { if (typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open"); }
+  document.getElementById("pz-fechar").addEventListener("click", pzFechar);
+  document.getElementById("pz-cancelar").addEventListener("click", pzFechar);
+  dlg.addEventListener("input", function (e) {
+    const el = e.target, t = el.dataset.pz; if (!t) return;
+    if (t === "est") pzRasc.estacoes[el.dataset.k] = el.value;
+    else if (t === "tot") pzRasc.totens[el.dataset.k] = el.value;
+    else if (t === "padn") pzRasc.padroes[+el.dataset.i].nome = el.value;
+    else if (t === "padv") pzRasc.padroes[+el.dataset.i].valor = el.value;
+  });
+  dlg.addEventListener("click", function (e) {
+    const b = e.target.closest("button[data-pzdel]"); if (!b) return;
+    pzRasc.padroes.splice(+b.dataset.pzdel, 1); pzRender();
+  });
+  document.getElementById("pz-addpad").addEventListener("click", function () {
+    pzRasc.padroes.push({ id: newUid(), nome: "", valor: "" }); pzRender();
+    const ins = dlg.querySelectorAll('[data-pz="padn"]'); if (ins.length) ins[ins.length - 1].focus();
+  });
+  document.getElementById("pz-salvar").addEventListener("click", async function () {
+    const btn = this;
+    pzRasc.padroes = pzRasc.padroes.filter(function (p) { return String(p.nome || "").trim(); });
+    pzRasc.atualizadoEm = new Date().toISOString();
+    setPrecos(pzRasc, false); render();
+    if (!db) { pzSay("Tabela salva só neste navegador: o armazenamento compartilhado não está disponível agora.", true); return; }
+    btn.disabled = true; pzSay("Salvando…");
+    try {
+      await db.doc("propostas/" + PRECOS_NUM).set({ numero: PRECOS_NUM, tipo: "precos", cliente: "Tabela de preços (não apagar)", valor: "", emissao: "", atualizadoEm: precos.atualizadoEm, uid: "tabela-precos", state: clonePrecos() });
+      pzFechar(); say("Tabela de preços salva. O valor desta proposta foi recalculado.");
+    } catch (e) { pzSay("Não foi possível salvar a tabela para todos agora. Ela ficou salva neste navegador; tente de novo em instantes.", true); }
+    finally { btn.disabled = false; }
   });
 
   /* ---------- export ---------- */
