@@ -331,9 +331,6 @@ details.sec[open] > summary::after { content: "–"; }
           <select id="f-corr" data-k="estacao.corrente"><option value="CA">Alternada (CA)</option><option value="CC">Contínua (CC)</option></select></div>
         <div class="f"><label for="f-con">Conectores</label><input id="f-con" data-k="estacao.conectores" placeholder="Ex.: Dois conectores CCS2"></div>
         <div class="f full"><label for="f-plat">Plataforma de cobrança e gestão</label><input id="f-plat" data-k="plataforma" list="dl-plat"></div>
-        <label class="check full" for="f-smart"><input type="checkbox" id="f-smart" data-k="smart"> Incluir Smart Charging (incluso no valor)</label>
-        <label class="check full" for="f-totem"><input type="checkbox" id="f-totem" data-k="totem"> Incluir totem (incluso no valor)</label>
-        <div class="f full"><label for="f-totemdesc">Descrição do totem</label><input id="f-totemdesc" data-k="totemDesc"></div>
       </div>
     </details>
 
@@ -346,11 +343,15 @@ details.sec[open] > summary::after { content: "–"; }
     <details class="sec" data-tipo="recarga">
       <summary>Opcionais</summary>
       <div class="fields">
-        <p class="hint full" style="margin:0">Itens oferecidos à parte: aparecem na proposta como opcionais, com valor próprio, fora do valor total.</p>
+        <p class="hint full" style="margin:0">Itens que podem entrar na proposta. Marcados, aparecem como inclusos no valor.</p>
+        <label class="check full" for="f-totem"><input type="checkbox" id="f-totem" data-k="totem"> Totem</label>
+        <div class="f full" id="totem-campos"><label for="f-totemdesc">Descrição do totem</label><input id="f-totemdesc" data-k="totemDesc"></div>
+        <label class="check full" for="f-smart"><input type="checkbox" id="f-smart" data-k="smart"> Smart Charging</label>
         <label class="check full" for="o-padrao"><input type="checkbox" id="o-padrao" data-k="opc.padrao"> Padrão de entrada</label>
-        <div class="f full"><label for="o-padrao-desc">Descrição do padrão de entrada</label><textarea id="o-padrao-desc" data-k="opc.padraoDesc" style="min-height:72px"></textarea>
+        <div class="f full" id="padrao-desc-campo"><label for="o-padrao-desc">Descrição do padrão de entrada</label><textarea id="o-padrao-desc" data-k="opc.padraoDesc" style="min-height:72px"></textarea>
           <span class="hint">Em branco, a proposta usa o texto calculado pela potência e pela quantidade de estações (o texto de exemplo no campo).</span></div>
-        <div class="f"><label for="o-padrao-valor">Valor do padrão (R$)</label><input id="o-padrao-valor" data-k="opc.padraoValor" inputmode="decimal" placeholder="Ex.: 4.800,00"></div>
+        <div class="f" id="padrao-valor-campo"><label for="o-padrao-valor">Valor do padrão (R$, opcional)</label><input id="o-padrao-valor" data-k="opc.padraoValor" inputmode="decimal" placeholder="Ex.: 4.800,00"></div>
+        <span class="hint" id="padrao-valor-hint" style="align-self:end;padding-bottom:10px">Em branco, a proposta não mostra o valor do padrão.</span>
       </div>
     </details>
 
@@ -593,7 +594,7 @@ details.sec[open] > summary::after { content: "–"; }
   const PADRAO_SEM_POT = "Adequação do padrão de entrada, dimensionada pela potência das estações de recarga.";
   function padraoDesc() { const c = padraoCalc(); return String(state.opc.padraoDesc || "").trim() || (c ? c.longo : PADRAO_SEM_POT); }
   function padraoCurto() { const c = padraoCalc(); return String(state.opc.padraoDesc || "").trim() || (c ? c.curto : PADRAO_SEM_POT); }
-  function padraoValorTxt() { const v = num(state.opc.padraoValor); return isNaN(v) ? "R$ [valor]" : money(v, 2); }
+  function padraoValorTxt() { const v = num(state.opc.padraoValor); return isNaN(v) ? "" : money(v, 2); }
   function opcionais() {
     const arr = [];
     if (state.opc.padrao) arr.push({ titulo: "Padrão de entrada", desc: padraoDesc(), curto: padraoCurto(), valor: padraoValorTxt() });
@@ -823,9 +824,9 @@ details.sec[open] > summary::after { content: "–"; }
 
   function pEscopo(sec, n, t) {
     const list = modsView().map(function (m) { return [m, moduleItems(m)]; });
-    if (state.smart) list.push([{ titulo: "Sistema Smart Charging", incluso: true }, ["Controlador de carga e transformadores de corrente", "Gerenciamento dinâmico da potência entre as estações"]]);
     if (state.totem) list.push([{ titulo: "Totem", incluso: true }, [String(state.totemDesc || "").trim() || "[descrição do totem]"]]);
-    opcionais().forEach(function (o) { list.push([{ titulo: o.titulo, incluso: true, opcional: true }, [o.desc, "Valor do opcional: " + o.valor + ", fora do valor total"]]); });
+    if (state.smart) list.push([{ titulo: "Sistema Smart Charging", incluso: true }, ["Controlador de carga e transformadores de corrente", "Gerenciamento dinâmico da potência entre as estações"]]);
+    opcionais().forEach(function (o) { list.push([{ titulo: o.titulo, incluso: true }, [o.desc].concat(o.valor ? ["Valor: " + o.valor] : [])]); });
     /* com 6 cartões ou mais, os itens viram uma linha corrida para caber na folha */
     const tight = list.length >= 6;
     function card(m, its) {
@@ -854,25 +855,25 @@ details.sec[open] > summary::after { content: "–"; }
     const totemRow = state.totem ? '<div class="modrow">' + badge({ titulo: "Totem", incluso: true }, 36) + '<div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:#1450A8">Totem</b><span class="pg-small">' + or(state.totemDesc, "descrição do totem") + '</span></div>' + OK + '</div>' : '';
     const optRows = opcionais().map(function (o) {
       return '<div class="modrow">' + badge({ titulo: o.titulo, incluso: true }, 36) + '<div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:#1450A8">' + esc(o.titulo) + '</b><span class="pg-small">' + esc(o.curto) + '</span></div>' +
-        '<div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span style="font-size:17px;font-weight:600;color:#1450A8;font-variant-numeric:tabular-nums">' + esc(o.valor) + '</span>' + OPT + '</div></div>';
+        (o.valor ? '<div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span style="font-size:15px;font-weight:600;color:#1450A8;font-variant-numeric:tabular-nums">' + esc(o.valor) + '</span>' + OK + '</div>' : OK) + '</div>';
     }).join("");
-    if (state.smart) incl.push("Smart Charging");
     if (state.totem) incl.push("Totem");
+    if (state.smart) incl.push("Smart Charging");
+    opcionais().forEach(function (o) { incl.push(o.titulo); });
     const nLinhas = modsView().length + (state.smart ? 1 : 0) + (state.totem ? 1 : 0) + opcionais().length;
     const tight = nLinhas >= 5;
     const cover = incl.length > 1 ? incl.slice(0, -1).join(", ") + " e " + incl[incl.length - 1] : (incl[0] || "");
     return page(
       '<div class="pg-titlerow"><div class="pg-titleblock">' + eyebrow("trend", sec, "INVESTIMENTO") + '<h1 class="pg-h1">Investimento do projeto.</h1></div><p class="pg-aside">Um valor único, que reúne os grupos do escopo de fornecimento.</p></div>' +
-      '<div class="' + (tight ? "inv-tight" : "") + '" style="display:flex;flex-direction:column"><span class="pg-label" style="padding-bottom:8px;border-bottom:1.5px solid #1450A8">O QUE O VALOR TOTAL COBRE</span>' + rows + smartRow + totemRow + '</div>' +
+      '<div class="' + (tight ? "inv-tight" : "") + '" style="display:flex;flex-direction:column"><span class="pg-label" style="padding-bottom:8px;border-bottom:1.5px solid #1450A8">O QUE O VALOR TOTAL COBRE</span>' + rows + totemRow + smartRow + optRows + '</div>' +
       '<div class="card" style="display:flex;align-items:center;gap:20px">' +
         '<span style="width:42px;height:42px;flex:none;border-radius:50%;background:#FDF0E6;display:flex;align-items:center;justify-content:center">' + svg("trend", 21, "#B5560C", 1.8) + '</span>' +
         '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px"><span class="pg-h3">' + (state.abrangencia && state.abrangencia !== "todo" ? "Valor do investimento" : "Valor total do investimento") + '</span><span style="font-size:13px;line-height:1.45;color:#56607A">' + esc(cover) + '</span></div>' +
         '<div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span style="font-size:26px;font-weight:600;letter-spacing:-.01em;color:#1450A8;font-variant-numeric:tabular-nums">' + valorTxt() + '</span>' +
           (abrTxt() ? '<span style="font-size:12px;font-weight:600;letter-spacing:.02em;color:#A14D0B;background:#FDF0E6;padding:4px 10px;border-radius:999px">' + abrTxt() + '</span>' : '') + '</div>' +
       '</div>' +
-      (optRows ? '<div class="' + (tight ? "inv-tight" : "") + '" style="display:flex;flex-direction:column"><span class="pg-label" style="padding-bottom:8px;border-bottom:1.5px solid #1450A8">OPCIONAIS · FORA DO VALOR TOTAL</span>' + optRows + '</div>' : '') +
       '<div style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #DCE3EE;padding-top:24px"><span class="pg-label">FORMAS DE PAGAMENTO</span><div class="grid2"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:18px;font-weight:600;color:#1450A8">À vista</span><p class="pg-small">Condições negociadas diretamente com a Solturi.</p></div><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:18px;font-weight:600;color:#1450A8">Financiamento</span><p class="pg-small">Até 100% do valor do projeto, por meio da rede bancária e de cooperativas de crédito.</p></div></div></div>',
-      n, t, null, optRows ? (tight ? "gap:14px;padding-top:24px" : "gap:18px") : "gap:22px");
+      n, t, null, tight ? "gap:18px" : "gap:22px");
   }
 
   function pRetorno(sec, n, t) {
@@ -1227,6 +1228,10 @@ details.sec[open] > summary::after { content: "–"; }
     document.getElementById("carr-wrap").hidden = isInst();
     document.getElementById("inst-hint").hidden = !isInst();
   }
+  function syncOpc() {
+    document.getElementById("totem-campos").hidden = !state.totem;
+    ["padrao-desc-campo", "padrao-valor-campo", "padrao-valor-hint"].forEach(function (id) { document.getElementById(id).hidden = !state.opc.padrao; });
+  }
   function fillForm() {
     applyTipo();
     form.querySelectorAll("[data-k]").forEach(function (el) {
@@ -1234,6 +1239,7 @@ details.sec[open] > summary::after { content: "–"; }
       if (el.type === "checkbox") el.checked = !!v; else el.value = v == null ? "" : v;
     });
     document.getElementById("trafo-aviso").hidden = !needTrafo();
+    syncOpc();
     renderMods();
     renderGrupos();
   }
@@ -1243,6 +1249,7 @@ details.sec[open] > summary::after { content: "–"; }
       setPath(state, el.dataset.k, el.type === "checkbox" ? el.checked : el.value);
       if (el.dataset.k === "numero") state.numeroAuto = false;
       if (el.dataset.k === "carregador") renderMods();
+      if (el.dataset.k === "totem" || el.dataset.k === "opc.padrao") syncOpc();
       if (el.dataset.k === "estacao.modelo" && ESTACOES[el.value]) { Object.assign(state.estacao, ESTACOES[el.value]); if (!String(state.estacao.linha || "").trim()) state.estacao.linha = "WEMOB WEG"; requisitos(); fillForm(); }
       document.getElementById("trafo-aviso").hidden = !needTrafo();
       if ((el.dataset.k === "estacao.qtd" && ESTACOES[state.estacao.modelo]) || el.dataset.k === "site.tensao") { requisitos(); ["f-alim", "f-pdisp", "f-circ", "f-pontos", "f-trafo"].forEach(function (id) { const f = document.getElementById(id); f.value = getPath(state, f.dataset.k) || ""; }); }
