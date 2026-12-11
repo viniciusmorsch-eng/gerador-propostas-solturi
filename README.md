@@ -6,6 +6,7 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 
 ## Como usar
 - Preencha os dados no formulário à esquerda; a prévia das páginas A4 atualiza na hora.
+- **Gerar proposta** abre a proposta pronta em outra guia, com os botões **Imprimir** e **Salvar PDF**. Se o navegador bloquear a guia, permita pop-ups para o site.
 - **Baixar PDF** gera o arquivo direto no navegador. **Baixar HTML** gera um arquivo para abrir e imprimir (Ctrl+P › Salvar como PDF).
 - **Salvar proposta** grava a proposta na planilha Google "Propostas Solturi" (uma linha por proposta). Qualquer navegador ou computador que abrir o site vê a mesma lista, que atualiza a cada 30 segundos.
 - Se dois usuários tentarem salvar o mesmo número ao mesmo tempo, a segunda proposta é salva automaticamente com o próximo número livre.
