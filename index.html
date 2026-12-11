@@ -113,6 +113,7 @@ details.sec[open] > summary::after { content: "–"; }
 .mod-head { display: flex; gap: 8px; align-items: center; }
 .mod-letter { flex: none; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--accent); }
 .mod-head input { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; }
+.mod .f input, .mod .f select { background: var(--panel); }
 .mod textarea { width: 100%; min-height: 72px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); resize: vertical; line-height: 1.45; }
 .mod-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .icon-btn { min-width: 36px; min-height: 36px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--muted); }
@@ -330,6 +331,8 @@ details.sec[open] > summary::after { content: "–"; }
         <div class="f"><label for="f-corr">Corrente</label>
           <select id="f-corr" data-k="estacao.corrente"><option value="CA">Alternada (CA)</option><option value="CC">Contínua (CC)</option></select></div>
         <div class="f"><label for="f-con">Conectores</label><input id="f-con" data-k="estacao.conectores" placeholder="Ex.: Dois conectores CCS2"></div>
+        <div class="mods full" id="est-extra" style="padding-bottom:0"></div>
+        <div class="full" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><button class="btn small" type="button" id="btn-addest">Adicionar estação</button><span class="hint">Para modelos diferentes na mesma proposta. Vários iguais: use a quantidade.</span></div>
         <div class="f full"><label for="f-plat">Plataforma de cobrança e gestão</label><input id="f-plat" data-k="plataforma" list="dl-plat"></div>
       </div>
     </details>
@@ -455,6 +458,7 @@ details.sec[open] > summary::after { content: "–"; }
       rep: { nome: "", tel: "", cargo: "Representante comercial" },
       site: { circuito: "", potenciaDisp: "", internet: "Wi-Fi ou 4G", tensao: "380", trafo: "", trafoIncluso: false, pontos: "", tipo: "Comercial", alimentacao: "Trifásica 380 V" },
       estacao: { qtd: "1", modelo: "", linha: "WEMOB WEG", potencia: "", corrente: "CA", conectores: "" },
+      estacoesExtra: [],
       plataforma: "TUPI",
       smart: false,
       carregador: true,
@@ -483,6 +487,8 @@ details.sec[open] > summary::after { content: "–"; }
     };
   }
 
+  /* estação em branco (as extras seguem o mesmo formato de state.estacao) */
+  const EST_VAZIA = { qtd: "1", modelo: "", linha: "WEMOB WEG", potencia: "", corrente: "CA", conectores: "" };
   /* estações da linha WEMOB WEG pré-cadastradas */
   const ESTACOES = {
     ac7:   { potencia: "7,4 kW", corrente: "CA", conectores: "Um conector Tipo 2" },
@@ -502,21 +508,31 @@ details.sec[open] > summary::after { content: "–"; }
   const DISJ = [16, 20, 25, 32, 40, 50, 63, 70, 80, 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 500, 630, 800, 1000, 1250, 1600];
   const KVA = [15, 30, 45, 75, 112.5, 150, 225, 300, 500, 750, 1000, 1500, 2000];
   function fmtKva(x) { return fmt(x, x % 1 ? 1 : 0) + " kVA"; }
-  function needTrafo() { return hasCharger() && !state.infraComum && state.estacao.corrente === "CC" && state.site.tensao === "220"; }
+  function needTrafo() { return hasCharger() && !state.infraComum && anyCC() && state.site.tensao === "220"; }
   function trafoTxt() { return String(state.site.trafo || "").trim(); }
-  function requisitos() {
-    const e = state.estacao;
-    const kw = parseFloat(String(e.potencia || "").replace(",", ".")); if (!(kw > 0)) return;
-    const q = stationQty(), total = kw * q, v = state.site.tensao === "220" ? 220 : 380;
-    const mono = e.corrente !== "CC" && kw <= 7.4;
-    const amp = mono ? total * 1000 / 220 : total * 1000 / (Math.sqrt(3) * v * (e.corrente === "CC" ? 0.95 : 1));
+  /* entrada de energia somando todas as estações com potência preenchida */
+  function calcEntrada() {
+    const st = allStations().filter(function (e) { return kwOf(e) > 0; });
+    if (!st.length) return null;
+    const v = state.site.tensao === "220" ? 220 : 380;
+    const total = st.reduce(function (a, e) { return a + kwOf(e) * qtyOf(e); }, 0);
+    const ccKw = st.reduce(function (a, e) { return a + (e.corrente === "CC" ? kwOf(e) * qtyOf(e) : 0); }, 0);
+    const mono = st.every(function (e) { return e.corrente !== "CC" && kwOf(e) <= 7.4; });
+    const amp = mono ? total * 1000 / 220 : total * 1000 / (Math.sqrt(3) * v * (ccKw > 0 ? 0.95 : 1));
     const disj = DISJ.find(function (d) { return d >= amp; }) || Math.ceil(amp / 100) * 100;
-    state.site.alimentacao = mono ? (v === 380 ? "Monofásica 220 V" : "Bifásica 220 V") : "Trifásica " + v + " V";
-    if (e.corrente === "CC" && v === 220) { const kva = total * 1.1; state.site.trafo = fmtKva(KVA.find(function (x) { return x >= kva; }) || Math.ceil(kva / 100) * 100); }
+    const pontos = st.reduce(function (a, e) { return a + (/dois/i.test(e.conectores || "") ? 2 : 1) * qtyOf(e); }, 0);
+    const resumo = st.map(function (e) { const q = qtyOf(e); return q + (q > 1 ? " estações de " : " estação de ") + kwTxt(kwOf(e)); });
+    return { v: v, total: total, ccKw: ccKw, mono: mono, disj: disj, pontos: pontos, resumo: resumo,
+             lig: mono ? (v === 380 ? "monofásica 220 V" : "bifásica 220 V") : "trifásica " + v + " V" };
+  }
+  function requisitos() {
+    const c = calcEntrada(); if (!c) return;
+    state.site.alimentacao = c.mono ? (c.v === 380 ? "Monofásica 220 V" : "Bifásica 220 V") : "Trifásica " + c.v + " V";
+    if (c.ccKw > 0 && c.v === 220) { const kva = c.ccKw * 1.1; state.site.trafo = fmtKva(KVA.find(function (x) { return x >= kva; }) || Math.ceil(kva / 100) * 100); }
     else state.site.trafo = "";
-    state.site.potenciaDisp = fmt(total, total % 1 ? 1 : 0) + " kW";
-    state.site.circuito = disj + " A";
-    state.site.pontos = (function () { const c = /dois/i.test(e.conectores || "") ? 2 : 1; const n = c * q; return n + (n > 1 ? " pontos" : " ponto"); })();
+    state.site.potenciaDisp = kwTxt(c.total);
+    state.site.circuito = c.disj + " A";
+    state.site.pontos = c.pontos + (c.pontos > 1 ? " pontos" : " ponto");
   }
   function normalize(s) {
     const b = blank(s && s.numero);
@@ -525,6 +541,7 @@ details.sec[open] > summary::after { content: "–"; }
     if (!out.uid) out.uid = newUid();
     ["rep", "site", "estacao", "retorno", "an", "opc"].forEach(function (k) { out[k] = Object.assign({}, b[k], (s && s[k]) || {}); });
     if (!s || !s.estacao || s.estacao.modelo == null) out.estacao.modelo = detectModelo(out.estacao);
+    out.estacoesExtra = (Array.isArray(s && s.estacoesExtra) ? s.estacoesExtra : []).map(function (e) { return Object.assign({}, EST_VAZIA, e || {}); });
     if (!Array.isArray(out.modulos) || !out.modulos.length) out.modulos = b.modulos;
     out.itens = Object.assign({}, b.itens, (s && s.itens) || {});
     if (out.infraComumTexto === "Esta proposta trata da instalação da infraestrutura elétrica comum do prédio, que atende às áreas comuns e prepara as vagas de garagem para receber estações de recarga de veículos elétricos.") out.infraComumTexto = b.infraComumTexto;
@@ -551,19 +568,36 @@ details.sec[open] > summary::after { content: "–"; }
   function saveDraft() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) { /* sem armazenamento local */ } }
 
   /* ---------- derived ---------- */
-  function stationQty() { const q = parseInt(state.estacao.qtd, 10); return isNaN(q) || q < 1 ? 1 : q; }
-  function stationLine() {
-    const q = stationQty();
-    const pot = String(state.estacao.potencia || "").trim();
-    const cc = state.estacao.corrente === "CC";
-    const lin = String(state.estacao.linha || "").trim();
+  /* estações: a primeira fica em state.estacao e as demais em state.estacoesExtra */
+  function allStations() { return [state.estacao].concat(state.estacoesExtra || []); }
+  function qtyOf(e) { const q = parseInt(e.qtd, 10); return isNaN(q) || q < 1 ? 1 : q; }
+  function kwOf(e) { return parseFloat(String(e.potencia || "").replace(",", ".")); }
+  function kwTxt(x) { return fmt(x, x % 1 ? 1 : 0) + " kW"; }
+  function stationQty() { return allStations().reduce(function (a, e) { return a + qtyOf(e); }, 0); }
+  function anyCC() { return allStations().some(function (e) { return e.corrente === "CC"; }); }
+  function kwTotal() { return allStations().reduce(function (a, e) { const k = kwOf(e); return a + (k > 0 ? k * qtyOf(e) : 0); }, 0); }
+  function joinE(arr) { return arr.length > 1 ? arr.slice(0, -1).join(", ") + " e " + arr[arr.length - 1] : (arr[0] || ""); }
+  function linhas() { return Array.from(new Set(allStations().map(function (e) { return String(e.linha || "").trim(); }).filter(Boolean))).join(" · "); }
+  function lineOf(e) {
+    const q = qtyOf(e);
+    const pot = String(e.potencia || "").trim();
+    const cc = e.corrente === "CC";
+    const lin = String(e.linha || "").trim();
     return q + (q > 1 ? " estações de recarga" : " estação de recarga") + (cc ? " rápida" : "") + (lin ? " " + lin : "") + (pot ? " de " + pot : " de [potência]") + (cc ? " (CC)" : " (CA)");
   }
+  function stationLine() { return lineOf(state.estacao); }
+  function stationsCurto() { return joinE(allStations().map(function (e) { const q = qtyOf(e), k = kwOf(e); return q + "× " + (k > 0 ? kwTxt(k) : "[potência]") + (e.corrente === "CC" ? " (CC)" : " (CA)"); })); }
   function moduleItems(m) {
     if (m.auto) {
-      const arr = [stationLine()];
-      if (String(state.estacao.conectores || "").trim()) arr.push(String(state.estacao.conectores).trim()); else arr.push("[conectores]");
-      if (isInst()) arr.push("Fornecida pelo cliente; a Solturi faz a instalação e o comissionamento");
+      const st = allStations();
+      let arr;
+      if (st.length === 1) {
+        arr = [lineOf(st[0])];
+        if (String(st[0].conectores || "").trim()) arr.push(String(st[0].conectores).trim()); else arr.push("[conectores]");
+      } else {
+        arr = st.map(function (e) { const c = String(e.conectores || "").trim(); return lineOf(e) + (c ? ", " + c.charAt(0).toLowerCase() + c.slice(1) : ""); });
+      }
+      if (isInst()) arr.push((stationQty() > 1 ? "Fornecidas" : "Fornecida") + " pelo cliente; a Solturi faz a instalação e o comissionamento");
       return arr;
     }
     return lines(m.itens);
@@ -579,17 +613,10 @@ details.sec[open] > summary::after { content: "–"; }
   function modsView() { return visibleModules().map(function (m) { return m.auto && isInst() ? Object.assign({}, m, { incluso: false, cliente: true }) : m; }); }
   /* opcionais: valor próprio, fora do valor total */
   function padraoCalc() {
-    const e = state.estacao;
-    const kw = parseFloat(String(e.potencia || "").replace(",", "."));
-    if (!(kw > 0)) return "";
-    const q = stationQty(), total = kw * q, v = state.site.tensao === "220" ? 220 : 380;
-    const mono = e.corrente !== "CC" && kw <= 7.4;
-    const amp = mono ? total * 1000 / 220 : total * 1000 / (Math.sqrt(3) * v * (e.corrente === "CC" ? 0.95 : 1));
-    const disj = DISJ.find(function (d) { return d >= amp; }) || Math.ceil(amp / 100) * 100;
-    const lig = mono ? (v === 380 ? "monofásica 220 V" : "bifásica 220 V") : "trifásica " + v + " V";
-    const kwTxt = function (x) { return fmt(x, x % 1 ? 1 : 0) + " kW"; };
-    return { longo: "Adequação do padrão de entrada para ligação " + lig + ", com disjuntor geral de " + disj + " A, dimensionado para " + kwTxt(total) + " de recarga (" + q + (q > 1 ? " estações de " : " estação de ") + kwTxt(kw) + ").",
-             curto: "Ligação " + lig + ", disjuntor geral de " + disj + " A, para " + kwTxt(total) + " de recarga." };
+    const c = calcEntrada();
+    if (!c) return "";
+    return { longo: "Adequação do padrão de entrada para ligação " + c.lig + ", com disjuntor geral de " + c.disj + " A, dimensionado para " + kwTxt(c.total) + " de recarga (" + joinE(c.resumo) + ").",
+             curto: "Ligação " + c.lig + ", disjuntor geral de " + c.disj + " A, para " + kwTxt(c.total) + " de recarga." };
   }
   const PADRAO_SEM_POT = "Adequação do padrão de entrada, dimensionada pela potência das estações de recarga.";
   function padraoDesc() { const c = padraoCalc(); return String(state.opc.padraoDesc || "").trim() || (c ? c.longo : PADRAO_SEM_POT); }
@@ -708,7 +735,7 @@ details.sec[open] > summary::after { content: "–"; }
         '<div style="display:flex"><span style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#E6EEF9;border:1px solid #C9D8F0;font-size:12px;font-weight:600;letter-spacing:.04em;color:#1450A8">' + svg("leaf", 14, "#1450A8", 2) + 'Mobilidade elétrica · Energia limpa</span></div>' +
       '</div>' +
       '<div style="flex-grow:1.2"></div>' +
-      '<div style="display:flex;gap:20px;padding-bottom:14px"><span style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#5B6382">INTEGRADORA 5 ESTRELAS WEG</span>' + (supplied() && String(state.estacao.linha || "").trim() ? '<span style="font-size:12px;font-weight:500;letter-spacing:.08em;color:#5B6382">ESTAÇÕES ' + esc(String(state.estacao.linha).trim().toUpperCase()) + '</span>' : '') + (state.smart ? '<span style="font-size:12px;font-weight:500;letter-spacing:.08em;color:#5B6382">WEMOB® SMART CHARGING</span>' : '') + '</div>' +
+      '<div style="display:flex;gap:20px;padding-bottom:14px"><span style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#5B6382">INTEGRADORA 5 ESTRELAS WEG</span>' + (supplied() && linhas() ? '<span style="font-size:12px;font-weight:500;letter-spacing:.08em;color:#5B6382">ESTAÇÕES ' + esc(linhas().toUpperCase()) + '</span>' : '') + (state.smart ? '<span style="font-size:12px;font-weight:500;letter-spacing:.08em;color:#5B6382">WEMOB® SMART CHARGING</span>' : '') + '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;border-top:1px solid #DCE3EE;padding-top:22px">' +
         meta("PREPARADA PARA", who) + meta("PROPOSTA Nº", val(or(state.numero, "000"))) + meta("EMISSÃO", val(or(state.emissao, "dd/mm/aaaa"))) + meta("VALIDADE", val(or(state.validade, "validade"))) +
       '</div></div>';
@@ -752,6 +779,9 @@ details.sec[open] > summary::after { content: "–"; }
       ["Quadro de distribuição dos carregadores (QDCV)", "Disjuntor geral, proteção diferencial, DPS classe II e barramentos de fase, neutro e terra."],
       state.infraComum
         ? ["Eletrocalhas nas áreas comuns", "Eletrocalhas instaladas nas áreas comuns da garagem, prontas para a futura passagem dos circuitos. Não inclui esperas nas vagas."]
+        : hasCharger() && allStations().length > 1
+        ? ["Estações de recarga" + (linhas() ? " " + esc(linhas()) : "") + (isInst() ? " do cliente" : ""),
+          esc(stationsCurto()) + ", cada uma em circuito terminal exclusivo, com disjuntor no quadro e seccionamento junto à estação."]
         : hasCharger()
         ? [(q > 1 ? "Estações de recarga" : "Estação de recarga") + (String(state.estacao.linha || "").trim() ? " " + esc(String(state.estacao.linha).trim()) : "") + (pot ? " " + esc(pot) : "") + " (" + (state.estacao.corrente === "CC" ? "CC" : "CA") + ")" + (isInst() ? " do cliente" : ""),
           (String(state.estacao.conectores || "").trim() ? esc(String(state.estacao.conectores).trim()) + ", em c" : "C") + "ircuito terminal exclusivo, com disjuntor no quadro e seccionamento junto à estação."]
@@ -766,7 +796,7 @@ details.sec[open] > summary::after { content: "–"; }
       '<div class="pg-titleblock">' + eyebrow("bolt", sec, "SOLUÇÃO TÉCNICA") + '<h1 class="pg-h1">' + (state.infraComum ? 'Infraestrutura comum do prédio, do quadro às eletrocalhas.' : 'Infraestrutura dedicada, do quadro à vaga.') + '</h1></div>' +
       '<div class="pg-band" style="padding:18px 22px;gap:12px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px"><span class="pg-label">O QUE O LOCAL PRECISA TER</span>' + (function () { const ref = [String(s.tipo || "").trim(), String(s.pontos || "").trim()].filter(Boolean).map(esc).join(" · "); return ref ? '<span style="font-size:12px;color:#5B6382">' + ref + '</span>' : ''; })() + '</div><div class="grid4">' +
         '<div class="kv"><small>Alimentação</small><b>' + or(s.alimentacao, "alimentação") + '</b></div>' +
-        '<div class="kv"><small>Potência disponível</small><b>' + or(String(s.potenciaDisp || "").trim() || (function () { const k = parseFloat(String(state.estacao.potencia || "").replace(",", ".")); return hasCharger() && k > 0 ? fmt(k * q, (k * q) % 1 ? 1 : 0) + " kW" : ""; })(), "potência") + '</b></div>' +
+        '<div class="kv"><small>Potência disponível</small><b>' + or(String(s.potenciaDisp || "").trim() || (function () { const k = kwTotal(); return hasCharger() && k > 0 ? kwTxt(k) : ""; })(), "potência") + '</b></div>' +
         '<div class="kv"><small>Circuito necessário</small><b>' + or(s.circuito, "corrente") + '</b></div>' +
         '<div class="kv"><small>Internet</small><b>' + or(s.internet, "conexão") + '</b></div>' +
       '</div>' + (needTrafo() ? '<p style="margin:0;padding-top:8px;border-top:1px solid #CBD4E3;font-size:12.5px;line-height:1.4;color:#B5560C"><b style="font-weight:600">Atenção:</b> estações de corrente contínua operam em 380 V. Com rede de 220 V, o local precisa de transformador elevador 220/380 V' + (trafoTxt() ? ' de ' + esc(trafoTxt()) : '') + ', ' + (state.site.trafoIncluso ? 'incluso nesta proposta.' : 'não incluso nesta proposta.') + '</p>' : '') + '</div>' +
@@ -847,7 +877,8 @@ details.sec[open] > summary::after { content: "–"; }
     const incl = [];
     const rows = modsView().map(function (m, i) {
       if (m.incluso) incl.push(String(m.titulo || "").trim() || "Grupo " + L[i]);
-      return '<div class="modrow' + (m.incluso ? "" : " off") + '">' + badge(m, 36) + '<div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:#1450A8">' + or(m.titulo, "Grupo") + '</b><span class="pg-small">' + esc(moduleItems(m).join(" · ")) + '</span></div>' + (m.cliente ? CLI : m.incluso ? OK : NO) + '</div>';
+      const its = m.auto && allStations().length > 1 ? [(linhas() ? linhas() + ": " : "") + stationsCurto()].concat(isInst() ? ["Fornecidas pelo cliente"] : []) : moduleItems(m);
+      return '<div class="modrow' + (m.incluso ? "" : " off") + '">' + badge(m, 36) + '<div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:#1450A8">' + or(m.titulo, "Grupo") + '</b><span class="pg-small">' + esc(its.join(" · ")) + '</span></div>' + (m.cliente ? CLI : m.incluso ? OK : NO) + '</div>';
     }).join("");
     const smartRow = state.smart
       ? '<div class="modrow">' + badge({ titulo: "Smart Charging", incluso: true }, 36) + '<div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:#1450A8">Sistema Smart Charging</b><span class="pg-small">Controlador de carga, medição e comunicação para o gerenciamento dinâmico de carga.</span></div>' + OK + '</div>'
@@ -873,7 +904,7 @@ details.sec[open] > summary::after { content: "–"; }
           (abrTxt() ? '<span style="font-size:12px;font-weight:600;letter-spacing:.02em;color:#A14D0B;background:#FDF0E6;padding:4px 10px;border-radius:999px">' + abrTxt() + '</span>' : '') + '</div>' +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #DCE3EE;padding-top:24px"><span class="pg-label">FORMAS DE PAGAMENTO</span><div class="grid2"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:18px;font-weight:600;color:#1450A8">À vista</span><p class="pg-small">Condições negociadas diretamente com a Solturi.</p></div><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:18px;font-weight:600;color:#1450A8">Financiamento</span><p class="pg-small">Até 100% do valor do projeto, por meio da rede bancária e de cooperativas de crédito.</p></div></div></div>',
-      n, t, null, tight ? "gap:18px" : "gap:22px");
+      n, t, null, tight ? "gap:14px;padding-top:24px" : "gap:22px");
   }
 
   function pRetorno(sec, n, t) {
@@ -893,7 +924,7 @@ details.sec[open] > summary::after { content: "–"; }
     const int = function (x) { return okN(x) ? fmt(Math.round(x)) : "n/d"; };
     const one = function (x) { return okN(x) ? fmt(x, 1) : "n/d"; };
     const inv = num(state.valor);
-    const pot = String(state.estacao.potencia || "").trim();
+    const pot = Array.from(new Set(allStations().map(function (e) { return String(e.potencia || "").trim(); }).filter(Boolean))).join(" + ");
     return page(
       '<div class="pg-titlerow"><div class="pg-titleblock">' + eyebrow("bars", sec, "ESTIMATIVA DE RETORNO") + '<h1 class="pg-h1">DRE mensal estimado.</h1></div><p class="pg-aside">Eletroposto ' + (pot ? esc(pot) : "[potência]") + ' · custo de compra da energia R$ ' + esc(r.custo) + '/kWh.</p></div>' +
       '<div class="grid3" style="gap:14px">' + cards + '</div>' +
@@ -1240,6 +1271,7 @@ details.sec[open] > summary::after { content: "–"; }
     });
     document.getElementById("trafo-aviso").hidden = !needTrafo();
     syncOpc();
+    renderEstacoes();
     renderMods();
     renderGrupos();
   }
@@ -1260,8 +1292,58 @@ details.sec[open] > summary::after { content: "–"; }
     } else if (el.dataset.mod != null) {
       const m = state.modulos[+el.dataset.mod];
       if (el.dataset.field === "incluso") m.incluso = el.checked; else m[el.dataset.field] = el.value;
+    } else if (el.dataset.est != null) {
+      const i = +el.dataset.est, ex = state.estacoesExtra[i], f = el.dataset.field;
+      ex[f] = el.value;
+      if (f === "modelo" && ESTACOES[el.value]) { Object.assign(ex, ESTACOES[el.value]); if (!String(ex.linha || "").trim()) ex.linha = "WEMOB WEG"; renderEstacoes(); syncReq(); }
+      if (f === "potencia" || f === "corrente") { const d = detectModelo(ex); if (ex.modelo !== d) { ex.modelo = d; document.getElementById("ex-mod-" + i).value = d; } }
+      if (f === "qtd" && ESTACOES[ex.modelo]) syncReq();
+      document.getElementById("trafo-aviso").hidden = !needTrafo();
     } else return;
     dirty = true; saveDraft(); schedule();
+  });
+
+  /* estações extras (modelos diferentes na mesma proposta) */
+  const estEl = document.getElementById("est-extra");
+  const MOD_OPTS = document.getElementById("f-mod").innerHTML;
+  function syncReq() {
+    requisitos();
+    ["f-alim", "f-pdisp", "f-circ", "f-pontos", "f-trafo"].forEach(function (id) { const f = document.getElementById(id); f.value = getPath(state, f.dataset.k) || ""; });
+    document.getElementById("trafo-aviso").hidden = !needTrafo();
+  }
+  function renderEstacoes() {
+    const ex = state.estacoesExtra;
+    document.querySelector('label[for="f-mod"]').textContent = ex.length ? "Modelo da estação 1" : "Modelo da estação";
+    estEl.innerHTML = ex.map(function (e, i) {
+      const n = i + 2, id = function (k) { return "ex-" + k + "-" + i; };
+      return '<div class="mod"><div class="mod-head"><span class="mod-letter" aria-hidden="true">' + svg("charger", 14, "currentColor", 2) + '</span><b style="flex:1 1 auto;font-size:13px">Estação ' + n + '</b>' +
+        '<button type="button" class="icon-btn" data-eact="del" data-i="' + i + '" aria-label="Remover estação ' + n + '">✕</button></div>' +
+        '<div class="fields" style="padding-bottom:0">' +
+          '<div class="f full"><label for="' + id("mod") + '">Modelo da estação ' + n + '</label><select id="' + id("mod") + '" data-est="' + i + '" data-field="modelo">' + MOD_OPTS + '</select></div>' +
+          '<div class="f"><label for="' + id("qtd") + '">Quantidade</label><input id="' + id("qtd") + '" data-est="' + i + '" data-field="qtd" inputmode="numeric" value="' + esc(e.qtd) + '"></div>' +
+          '<div class="f"><label for="' + id("lin") + '">Fabricante e linha</label><input id="' + id("lin") + '" data-est="' + i + '" data-field="linha" value="' + esc(e.linha) + '"></div>' +
+          '<div class="f"><label for="' + id("pot") + '">Potência</label><input id="' + id("pot") + '" data-est="' + i + '" data-field="potencia" placeholder="Ex.: 7,4 kW" value="' + esc(e.potencia) + '"></div>' +
+          '<div class="f"><label for="' + id("corr") + '">Corrente</label><select id="' + id("corr") + '" data-est="' + i + '" data-field="corrente"><option value="CA">Alternada (CA)</option><option value="CC">Contínua (CC)</option></select></div>' +
+          '<div class="f full"><label for="' + id("con") + '">Conectores</label><input id="' + id("con") + '" data-est="' + i + '" data-field="conectores" placeholder="Ex.: Um conector Tipo 2" value="' + esc(e.conectores) + '"></div>' +
+        '</div></div>';
+    }).join("");
+    ex.forEach(function (e, i) {
+      document.getElementById("ex-mod-" + i).value = e.modelo || "";
+      document.getElementById("ex-corr-" + i).value = e.corrente === "CC" ? "CC" : "CA";
+    });
+  }
+  estEl.addEventListener("click", function (e) {
+    const b = e.target.closest("button[data-eact]"); if (!b) return;
+    state.estacoesExtra.splice(+b.dataset.i, 1);
+    renderEstacoes(); syncReq();
+    dirty = true; saveDraft(); schedule();
+  });
+  document.getElementById("btn-addest").addEventListener("click", function () {
+    if (state.estacoesExtra.length >= 5) { say("Use no máximo 6 modelos de estação por proposta.", true); return; }
+    state.estacoesExtra.push(Object.assign({}, EST_VAZIA));
+    renderEstacoes();
+    dirty = true; saveDraft(); schedule();
+    const s = document.getElementById("ex-mod-" + (state.estacoesExtra.length - 1)); if (s) s.focus();
   });
 
   const modsEl = document.getElementById("mods");
