@@ -1,78 +1,84 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Propostas Solturi</title>
+<meta name="theme-color" content="#161E33">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Montserrat:wght@500;600;700;800&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 /* Layout: ferramenta de duas colunas — formulário à esquerda, folhas A4 da proposta à direita, como uma mesa de trabalho */
 :root {
-  --bg: #ECEEF3;
-  --panel: #FFFFFF;
-  --ink: #1E2440;
-  --muted: #586079;
-  --line: #D8DCE6;
-  --field: #F6F7FA;
-  --accent: #B5560C;
-  --accent-ink: #FFFFFF;
-  --navy: #1450A8;
-  --ok: #2E7350;
-  --desk: #D9DDE6;
-  --font: 'Manrope', 'Segoe UI', system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #12151D; --panel: #1A1E29; --ink: #E5E8F1; --muted: #A2A9BF; --line: #2D3345;
-    --field: #141823; --accent: #F0A060; --accent-ink: #1A1E29; --navy: #A9B8EE; --ok: #6CC596; --desk: #0D1016;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #12151D; --panel: #1A1E29; --ink: #E5E8F1; --muted: #A2A9BF; --line: #2D3345;
-  --field: #141823; --accent: #F0A060; --accent-ink: #1A1E29; --navy: #A9B8EE; --ok: #6CC596; --desk: #0D1016;
+  /* Mesmas cores do Elettra Projetos e Vendas (tema escuro da marca Elettra) */
+  --bg: #161E33;          /* moldura */
+  --panel: #1C2740;       /* cartões */
+  --panel2: #212E4A;
+  --ink: #E8F0F2;
+  --muted: #A9B6CE;
+  --line: #2D3B5A;
+  --line2: #3A4A6F;
+  --field: #25324D;       /* campos */
+  --accent: #00D49A;      /* verde Elettra: ação e destaque */
+  --accent-2: #00B583;
+  --accent-ink: #04241A;  /* texto sobre o verde */
+  --navy: #00D49A;        /* rótulos de seção */
+  --focus: #6FB3E6;
+  --ok: #3EDDAE;
+  --warn: #F4A340;
+  --err: #EE7B7B;
+  --desk: #121A2C;        /* mesa das folhas A4 */
+  --glow: 0 6px 18px rgba(0, 212, 154, .22);
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-h: 'Manrope', 'Inter', system-ui, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body {
-  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px;
+  background:
+    radial-gradient(100% 60% at 0% 0%, rgba(192, 140, 255, .14), transparent 60%),
+    radial-gradient(100% 60% at 100% 100%, rgba(79, 195, 247, .12), transparent 60%),
+    var(--bg);
+  background-attachment: fixed; min-height: 100vh;
+  color: var(--ink); font-family: var(--font); font-size: 13.5px; line-height: 1.45;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: 16px 32px;
 }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn, .bar-title strong, details.sec > summary, .pz-head strong, .pz-sec h3 { font-family: var(--font-h); }
 
 .bar {
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;
+  background: rgba(28, 39, 64, .9); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; margin-bottom: 16px;
 }
 .bar-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.bar-title strong { font-size: 16px; font-weight: 700; color: var(--navy); letter-spacing: .01em; }
+.bar-title strong { font-size: 16px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
 .bar-title span { font-size: 12px; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn {
   display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
-  border-radius: 8px; border: 1px solid var(--line); background: var(--field); cursor: pointer; font-weight: 600; font-size: 13px;
+  border-radius: 9px; border: 1px solid var(--line2); background: var(--field); cursor: pointer; font-weight: 600; font-size: 13px;
+  transition: border-color .15s, background .15s, box-shadow .15s;
 }
-.btn:hover { border-color: var(--navy); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn.primary:hover { filter: brightness(1.05); }
+.btn:hover { border-color: #33525F; background: #163746; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 12px; box-shadow: var(--glow); }
+.btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
 .btn.small { min-height: 32px; padding: 0 10px; font-size: 12px; }
 .btn.ghost { background: transparent; }
 .status { font-size: 12px; color: var(--muted); min-height: 16px; }
-.status.err { color: var(--accent); }
+.status.err { color: var(--err); }
 .status:empty { display: none; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, min(620px, 42%)); gap: 16px; align-items: start; }
 @media (max-width: 920px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 
 .form {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px 20px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 8px 16px 20px;
   display: flex; flex-direction: column; min-width: 0; container: form / inline-size;
 }
 /* Formulário em duas colunas quando há largura: identificação à esquerda, conteúdo técnico e comercial à direita */
@@ -90,7 +96,7 @@ details.sec { border-bottom: 1px solid var(--line); }
 details.sec:last-child { border-bottom: 0; }
 details.sec > summary {
   list-style: none; cursor: pointer; padding: 14px 0; display: flex; justify-content: space-between; align-items: center;
-  font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--navy);
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--navy);
 }
 details.sec > summary::-webkit-details-marker { display: none; }
 details.sec > summary::after { content: "+"; font-size: 16px; color: var(--muted); }
@@ -100,48 +106,48 @@ details.sec[open] > summary::after { content: "–"; }
 .f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .f label { font-size: 12px; font-weight: 600; color: var(--muted); }
 .f input, .f select, .f textarea {
-  width: 100%; min-height: 40px; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--field);
+  width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--field);
 }
 .f textarea { min-height: 84px; resize: vertical; line-height: 1.45; }
-.f input:focus, .f select:focus, .f textarea:focus { border-color: var(--navy); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--navy) 18%, transparent); }
+.f input:focus, .f select:focus, .f textarea:focus { border-color: var(--focus); outline: none; box-shadow: 0 0 0 3px #14324A; }
 .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 600; font-size: 13px; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 
 .mods { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
-.mod { border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--field); }
+.mod { border: 1px solid var(--line2); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--field); }
 .mod-head { display: flex; gap: 8px; align-items: center; }
 .mod-letter { flex: none; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--accent); }
-.mod-head input { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; }
+.mod-head input { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line2); background: var(--panel); font-weight: 600; }
 .mod .f input, .mod .f select { background: var(--panel); }
 /* Ajuste de valores: painel com a tabela de preços */
-dialog.precos { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); }
-dialog.precos::backdrop { background: rgba(8, 10, 16, .55); }
+dialog.precos { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line2); border-radius: 18px; background: var(--panel); color: var(--ink); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); }
+dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blur(3px); }
 .pz-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.pz-head strong { font-size: 16px; color: var(--navy); }
+.pz-head strong { font-size: 17px; font-weight: 800; color: var(--ink); }
 .pz-body { padding: 0 18px 18px; }
-.pz-sec h3 { margin: 18px 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--navy); }
+.pz-sec h3 { margin: 18px 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--navy); }
 .pz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
 @media (max-width: 620px) { .pz-grid { grid-template-columns: minmax(0, 1fr); } }
 .pz-row { display: grid; grid-template-columns: minmax(0, 1fr) 140px; align-items: center; gap: 10px; }
 .pz-row span { font-size: 13px; font-weight: 600; }
 .pz-row small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
-.pz-row input, .pz-pad input { width: 100%; min-height: 38px; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--field); }
+.pz-row input, .pz-pad input { width: 100%; min-height: 38px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--field); }
 .pz-row input, .pz-pad input.v { text-align: right; font-variant-numeric: tabular-nums; }
 .pz-pad { display: grid; grid-template-columns: minmax(0, 1fr) 140px 36px; gap: 8px; align-items: center; }
 .pz-foot { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 18px; background: var(--panel); border-top: 1px solid var(--line); }
 .mod textarea { width: 100%; min-height: 72px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); resize: vertical; line-height: 1.45; }
 .mod-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .icon-btn { min-width: 36px; min-height: 36px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--muted); }
-.icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+.icon-btn:hover { color: var(--err); border-color: rgba(238, 123, 123, .35); }
 
 .saved { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; max-height: 236px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
-.saved-busca { width: 100%; min-height: 36px; padding: 6px 10px; margin-bottom: 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--field); }
+.saved-busca { width: 100%; min-height: 36px; padding: 6px 10px; margin-bottom: 8px; border-radius: 10px; border: 1px solid var(--line2); background: var(--field); }
 .form, .saved { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
 .form::-webkit-scrollbar, .saved::-webkit-scrollbar { width: 10px; }
 .form::-webkit-scrollbar-thumb, .saved::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 10px; border: 2px solid var(--panel); }
 .form::-webkit-scrollbar-track, .saved::-webkit-scrollbar-track { background: transparent; }
-.saved-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.saved-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); padding: 8px 10px; }
 .saved-row div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .saved-row b { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .saved-row span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -151,8 +157,8 @@ dialog.precos::backdrop { background: rgba(8, 10, 16, .55); }
 [data-tipo][hidden] { display: none !important; }
 .saved-tipo { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--accent); }
 
-.preview { background: var(--desk); border-radius: 10px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 24px; min-width: 0; overflow: hidden; }
-.sheet { position: relative; flex: none; box-shadow: 0 6px 24px rgba(15, 20, 40, .18); }
+.preview { background: var(--desk); border: 1px solid var(--line); border-radius: 16px; padding: 24px 16px; display: flex; flex-direction: column; align-items: center; gap: 24px; min-width: 0; overflow: hidden; }
+.sheet { position: relative; flex: none; box-shadow: 0 8px 28px rgba(0, 0, 0, .45); }
 .sheet > .pg { transform-origin: 0 0; position: absolute; top: 0; left: 0; }
 .sheet-label { font-size: 12px; font-weight: 600; color: var(--muted); align-self: center; margin-bottom: -16px; }
 #export-host { position: fixed; left: -12000px; top: 0; width: 794px; pointer-events: none; }
@@ -326,7 +332,7 @@ dialog.precos::backdrop { background: rgba(8, 10, 16, .55); }
         <div class="f"><label for="f-alim">Alimentação necessária</label><input id="f-alim" data-k="site.alimentacao" list="dl-alim" placeholder="Ex.: Trifásica 380 V"></div>
         <div class="f"><label for="f-pdisp">Potência disponível</label><input id="f-pdisp" data-k="site.potenciaDisp" placeholder="Ex.: 120 kW"></div>
         <div class="f"><label for="f-circ">Circuito necessário</label><input id="f-circ" data-k="site.circuito" placeholder="Ex.: 200 A"></div>
-        <p id="trafo-aviso" class="full" hidden style="margin:0;padding:10px 12px;border-radius:8px;background:rgba(217,106,24,.12);border:1px solid rgba(217,106,24,.45);color:#F2A66A;font-size:12.5px;line-height:1.45">Estações de corrente contínua operam com entrada em 380 V. Com rede de 220 V, o local precisa de um transformador elevador 220/380 V. A proposta mostra o aviso automaticamente.</p>
+        <p id="trafo-aviso" class="full" hidden style="margin:0;padding:10px 12px;border-radius:8px;background:#3A2A12;border:1px solid rgba(244,163,64,.45);color:var(--warn);font-size:12.5px;line-height:1.45">Estações de corrente contínua operam com entrada em 380 V. Com rede de 220 V, o local precisa de um transformador elevador 220/380 V. A proposta mostra o aviso automaticamente.</p>
         <div class="f"><label for="f-trafo">Transformador 220/380 V</label><input id="f-trafo" data-k="site.trafo" placeholder="Ex.: 150 kVA"></div>
         <label class="check" for="f-trafoinc" style="align-self:end"><input type="checkbox" id="f-trafoinc" data-k="site.trafoIncluso"> Transformador incluso no valor</label>
         <div class="f"><label for="f-net">Conexão à internet</label><input id="f-net" data-k="site.internet" list="dl-net" placeholder="Ex.: Wi-Fi ou 4G"></div>
