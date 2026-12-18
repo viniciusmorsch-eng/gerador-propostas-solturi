@@ -165,6 +165,15 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
 #export-host .pg { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
+/* ===== Login ===== */
+body.travado .bar, body.travado .layout { visibility: hidden; }
+.login { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(100% 60% at 0% 0%, rgba(192, 140, 255, .14), transparent 60%), radial-gradient(100% 60% at 100% 100%, rgba(79, 195, 247, .12), transparent 60%), var(--bg); }
+.login-card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 30px 28px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); color: var(--ink); }
+.login-card h1 { margin: 6px 0 0; font-family: var(--font-h); font-size: 21px; font-weight: 700; }
+.login-card .f { display: flex; flex-direction: column; gap: 6px; }
+.login-card .btn { min-height: 44px; justify-content: center; }
+.login-erro { margin: 0; min-height: 18px; font-size: 13px; color: var(--err); }
+
 /* ===== Folhas da proposta (cores fixas de impressão) ===== */
 .pg { position: relative; width: 794px; height: 1123px; overflow: hidden; background: #FFFFFF; color: #14203A; font-family: 'Manrope', system-ui, sans-serif; padding: 44px 72px 48px; display: flex; flex-direction: column; font-size: 14px; line-height: 1.4; }
 .pg > * { position: relative; z-index: 1; }
@@ -242,6 +251,18 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
 .cv-arc { position: absolute !important; border-radius: 50%; }
 </style>
 
+<div class="login" id="login" hidden>
+  <form class="login-card" id="login-form" autocomplete="on" novalidate>
+    <img id="login-logo" alt="Solturi Energia Solar" style="display:block;width:170px;height:auto">
+    <h1>Gerador de propostas</h1>
+    <p class="hint" style="margin:0">Entre com seu usuário e senha.</p>
+    <div class="f"><label for="l-user">Usuário</label><input id="l-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+    <div class="f"><label for="l-pass">Senha</label><input id="l-pass" name="password" type="password" autocomplete="current-password"></div>
+    <p class="login-erro" id="login-erro" role="alert"></p>
+    <button class="btn primary" type="submit" id="login-btn">Entrar</button>
+  </form>
+</div>
+
 <div class="bar" role="banner">
   <div class="bar-title">
     <strong>Propostas Solturi</strong>
@@ -254,6 +275,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     <button class="btn" id="btn-html" type="button" title="Arquivo para abrir no navegador e imprimir">Baixar HTML</button>
     <button class="btn" id="btn-pdf" type="button">Baixar PDF</button>
     <button class="btn primary" id="btn-gerar" type="button" title="Abre a proposta pronta em outra guia, para salvar em PDF ou imprimir">Gerar proposta ↗</button>
+    <button class="btn" id="btn-sair" type="button" hidden>Sair</button>
   </div>
   <div class="status" id="status" role="status" aria-live="polite" style="flex-basis:100%"></div>
 </div>
@@ -1674,18 +1696,84 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
   /* ---------- planilha Google compartilhada (Apps Script) ---------- */
   /* Cole aqui o link do App da Web publicado no Apps Script (termina em /exec). Vazio = salva só neste navegador. */
   const API_URL = "https://script.google.com/macros/s/AKfycbyWsOFU5GNC9TGOPUmU85EHKJSmKE3d57pu42wE06OesHrQOD1T5PEq9SPrZlWrv9Gi/exec";
+  /* ---------- login (a planilha só responde com uma sessão válida) ---------- */
+  const AUTH_KEY = "solturi-sessao-v1";
+  const usaLogin = !!API_URL && !(window.claude && window.claude.use);
+  const loginEl = document.getElementById("login"), loginForm = document.getElementById("login-form"), loginErro = document.getElementById("login-erro");
+  const btnSair = document.getElementById("btn-sair");
+  document.getElementById("login-logo").src = LOGO_BRANCA;
+  let remoteRefresh = null;
+  function sessaoLocal() { try { const s = JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); return s && s.token ? s : null; } catch (e) { return null; } }
+  function tokenAtual() { const s = sessaoLocal(); return s ? s.token : ""; }
+  function travar(msg) {
+    const dp = document.getElementById("dlg-precos"); if (dp && dp.open) { if (typeof dp.close === "function") dp.close(); else dp.removeAttribute("open"); }
+    document.body.classList.add("travado");
+    loginEl.hidden = false; btnSair.hidden = true;
+    loginErro.textContent = msg || "";
+    setTimeout(function () { const u = document.getElementById("l-user"); (u.value ? document.getElementById("l-pass") : u).focus(); }, 0);
+  }
+  function destravar() {
+    const s = sessaoLocal();
+    document.body.classList.remove("travado");
+    loginEl.hidden = true;
+    btnSair.hidden = !usaLogin || !s;
+    if (s) { btnSair.textContent = "Sair"; btnSair.title = "Conectado como " + (s.nome || s.login || ""); }
+    schedule();
+  }
+  function pedirLogin(msg) {
+    const s = sessaoLocal(), u = document.getElementById("l-user");
+    if (s && s.login && !u.value) u.value = s.login;
+    try { localStorage.removeItem(AUTH_KEY); } catch (e) { /* sem armazenamento */ }
+    travar(msg);
+  }
+  if (usaLogin) { if (sessaoLocal()) destravar(); else travar(""); }
+  loginForm.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    const user = document.getElementById("l-user").value.trim(), pass = document.getElementById("l-pass").value;
+    if (!user || !pass) { loginErro.textContent = "Preencha usuário e senha."; return; }
+    const btn = document.getElementById("login-btn");
+    btn.disabled = true; btn.textContent = "Entrando…"; loginErro.textContent = "";
+    try {
+      const r = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "login", login: user, senha: pass }) });
+      const j = await r.json();
+      if (j && j.ok && j.token) {
+        try { localStorage.setItem(AUTH_KEY, JSON.stringify({ token: j.token, nome: j.nome || "", login: j.login || user })); } catch (e2) { /* sem armazenamento */ }
+        document.getElementById("l-pass").value = "";
+        destravar();
+        if (remoteRefresh) remoteRefresh();
+        say("Olá, " + (j.nome || user) + ".");
+      } else loginErro.textContent = (j && j.erro) || "Usuário ou senha incorretos.";
+    } catch (err) { loginErro.textContent = "Sem conexão com o servidor. Tente de novo."; }
+    finally { btn.disabled = false; btn.textContent = "Entrar"; }
+  });
+  btnSair.addEventListener("click", function () {
+    const t = tokenAtual();
+    if (t) fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "logout", token: t }) }).catch(function () { /* sem conexão */ });
+    pedirLogin("");
+  });
+
   function remoteDb(url) {
     const subs = []; let last = [];
     function emit() { const docs = last.map(function (d) { return { data: function () { return d; } }; }); subs.forEach(function (fn) { fn({ docs: docs }); }); }
-    async function refresh() {
-      try { const r = await fetch(url + "?action=list", { cache: "no-store" }); const j = await r.json(); if (j && j.ok) { last = j.propostas || []; emit(); } } catch (e) { /* sem conexão: mantém a última lista */ }
+    async function call(payload) {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ token: tokenAtual() }, payload)) });
+      return r.json();
     }
+    async function refresh() {
+      if (!tokenAtual()) return;
+      try {
+        const j = await call({ action: "list" });
+        if (j && j.auth === false) { last = []; emit(); pedirLogin("Sua sessão terminou. Entre de novo."); return; }
+        if (j && j.ok) { last = j.propostas || []; emit(); }
+      } catch (e) { /* sem conexão: mantém a última lista */ }
+    }
+    remoteRefresh = refresh;
     const q = { orderBy: function () { return q; }, limit: function () { return q; }, onSnapshot: function (next) { subs.push(next); refresh(); setInterval(refresh, 30000); return function () {}; } };
     return {
       collection: function () { return q; },
       doc: function () { return { set: async function (body) {
-        const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "save", proposta: body }) });
-        const j = await r.json();
+        const j = await call({ action: "save", proposta: body });
+        if (j && j.auth === false) { pedirLogin("Sua sessão terminou. Entre de novo e salve outra vez."); throw { code: "auth" }; }
         if (!j.ok) throw (j.conflict ? { code: "conflict", next: j.next } : { code: "unavailable" });
         await refresh();
       } }; }
@@ -1778,7 +1866,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
         const old = n; state.numero = String(e.next); body.numero = e.next; body.state.numero = String(e.next);
         try { await db.doc("propostas/" + e.next).set(body); state.numeroAuto = false; dirty = false; saveDraft(); fillForm(); render(); say("O Nº " + old + " já tinha sido usado em outra proposta. Esta foi salva como Nº " + e.next + "."); return; }
         catch (e2) { e = e2; }
-      } say(e && e.code === "quota_exceeded" ? "Limite de propostas salvas atingido. Exclua propostas antigas para salvar novas." : "Não foi possível salvar agora. Tente de novo em instantes.", true); }
+      } if (e && e.code === "auth") return; say(e && e.code === "quota_exceeded" ? "Limite de propostas salvas atingido. Exclua propostas antigas para salvar novas." : "Não foi possível salvar agora. Tente de novo em instantes.", true); }
   });
 
   let newArmed = 0;
@@ -1890,7 +1978,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     try {
       await db.doc("propostas/" + PRECOS_NUM).set({ numero: PRECOS_NUM, tipo: "precos", cliente: "Tabela de preços (não apagar)", valor: "", emissao: "", atualizadoEm: precos.atualizadoEm, uid: "tabela-precos", state: clonePrecos() });
       pzFechar(); say("Tabela de preços salva. O valor desta proposta foi recalculado.");
-    } catch (e) { pzSay("Não foi possível salvar a tabela para todos agora. Ela ficou salva neste navegador; tente de novo em instantes.", true); }
+    } catch (e) { if (e && e.code === "auth") return; pzSay("Não foi possível salvar a tabela para todos agora. Ela ficou salva neste navegador; tente de novo em instantes.", true); }
     finally { btn.disabled = false; }
   });
 
