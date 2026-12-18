@@ -10,6 +10,10 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 - **Criar usuário:** na planilha "Propostas Solturi", aba **Usuarios**, preencha uma linha nova com Login, Nome, Senha e Ativo = Sim. A senha digitada vira um código (hash) e some da planilha. Isso acontece na hora, se o script estiver dentro da planilha, ou no primeiro acesso ao site.
 - **Trocar senha:** apague o código da coluna Senha e digite a senha nova.
 - **Bloquear alguém:** mude Ativo para Não. A pessoa sai na próxima ação no site.
+- **Função** (coluna E da aba Usuarios, lista suspensa):
+  - **ADMIN**: acesso a tudo, inclusive o Ajuste de valores (tabela de preços) e todos os campos em R$.
+  - **SUPERVISOR**: monta, salva e gera propostas com os preços já definidos na tabela. Não abre o Ajuste de valores e não altera campos em R$ (infraestrutura e serviços, valor total digitado, valores do padrão de entrada e do transformador, valores dos itens orçados, nem desmarca o cálculo automático). Ao editar uma proposta existente, mantém os valores que já estavam nela. A trava vale também no servidor: um salvamento que mude esses valores é recusado.
+  - Função em branco vale como SUPERVISOR. Usuários que já existiam quando a coluna foi criada viraram ADMIN.
 - Depois de 5 senhas erradas, o usuário fica bloqueado por 15 minutos.
 - Cada proposta guarda **quem a criou** (coluna Criado por, gravada no primeiro salvamento e que não muda mais) e **quem a alterou por último** (coluna Atualizado por). Na lista de propostas salvas aparece "por Nome" de quem criou; a busca também acha pelo autor. Propostas salvas antes do login ficam sem autor registrado.
 - O código do site fica público no GitHub (o repositório é público). O que fica protegido pelo login são os dados da planilha: propostas salvas e tabela de preços.
