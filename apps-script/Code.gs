@@ -10,6 +10,7 @@
  * Cada proposta guarda quem a criou (Criado por, fixo) e quem a alterou por último (Atualizado por).
  * Função (coluna E): ADMIN acessa tudo; SUPERVISOR usa os preços já definidos, sem alterar valores
  * (não abre o Ajuste de valores nem muda campos em R$ das propostas). Em branco vale como SUPERVISOR.
+ * O Portal Elettra (página de vendas) lê a lista com o login do portal (ação list_portal, só leitura).
  */
 const ABA = "Propostas";
 const CABECALHO = ["Número", "Tipo", "Cliente", "Valor", "Emissão", "Atualizado em", "ID", "Dados", "Criado por", "Atualizado por"];
@@ -22,6 +23,11 @@ const FUNCOES = ["ADMIN", "SUPERVISOR"];
 const SESSAO_DIAS = 7;
 const MAX_TENTATIVAS = 5, BLOQUEIO_MIN = 15;
 const HASH_PREFIXO = "sha256$", HASH_VOLTAS = 200;
+
+/* Portal Elettra (vendas.html): lê a lista com o login do próprio portal (Supabase).
+   O endereço e a chave publicável são públicos; o login é conferido no Supabase a cada sessão. */
+const PORTAL_SUPABASE_URL = "https://pcuintlzgsthsjlcuxkc.supabase.co";
+const PORTAL_SUPABASE_KEY = "sb_publishable_ViDPBkuumjWPq5rbzsin2w_ZCG3TSsr";
 
 /** Planilha: a do vínculo (se o script estiver dentro de uma) ou uma criada automaticamente. */
 function planilha_() {
@@ -213,6 +219,35 @@ function login_(req) {
   return { ok: true, token: token, nome: u.nome, login: u.login, funcao: u.funcao };
 }
 
+/* ---------- portal (somente leitura) ---------- */
+
+/** Confere no Supabase o login do portal; guarda o resultado por 5 minutos. */
+function usuarioPortal_(token) {
+  token = String(token || "");
+  if (!/^[A-Za-z0-9._-]{20,4096}$/.test(token)) return null;
+  const cache = CacheService.getScriptCache();
+  const chave = "p:" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token, Utilities.Charset.UTF_8));
+  const guardado = cache.get(chave);
+  if (guardado) { try { return JSON.parse(guardado); } catch (err) {} }
+  const r = UrlFetchApp.fetch(PORTAL_SUPABASE_URL + "/auth/v1/user", {
+    method: "get", muteHttpExceptions: true,
+    headers: { apikey: PORTAL_SUPABASE_KEY, Authorization: "Bearer " + token }
+  });
+  if (r.getResponseCode() !== 200) return null;
+  let u = null;
+  try { u = JSON.parse(r.getContentText()); } catch (err) { return null; }
+  if (!u || !u.id) return null;
+  const out = { id: String(u.id), email: String(u.email || "") };
+  cache.put(chave, JSON.stringify(out), 300);
+  return out;
+}
+
+/** Rode uma vez pelo editor depois de colar esta versão: pede a autorização de acesso externo (Supabase). */
+function autorizarPortal() {
+  const r = UrlFetchApp.fetch(PORTAL_SUPABASE_URL + "/auth/v1/health", { muteHttpExceptions: true, headers: { apikey: PORTAL_SUPABASE_KEY } });
+  Logger.log("Supabase respondeu " + r.getResponseCode());
+}
+
 /* ---------- propostas ---------- */
 
 /** Nome de cada login (aba Usuarios), para mostrar quem criou e quem alterou. */
@@ -297,6 +332,11 @@ function doPost(e) {
   let req = {};
   try { req = JSON.parse((e && e.postData && e.postData.contents) || "{}"); } catch (err) { return json_({ ok: false, erro: "requisição inválida" }); }
   if (req.action === "login") return json_(login_(req));
+  if (req.action === "list_portal") {
+    const u = usuarioPortal_(req.supabaseToken);
+    if (!u) return json_({ ok: false, auth: false, erro: "login do portal não reconhecido" });
+    return json_({ ok: true, propostas: lista_() });
+  }
   if (req.action === "logout") { if (/^[a-f0-9]{64}$/.test(req.token || "")) PropertiesService.getScriptProperties().deleteProperty("s:" + req.token); return json_({ ok: true }); }
   const quem = sessao_(req.token);
   if (!quem) return json_({ ok: false, auth: false, erro: "login necessário" });
