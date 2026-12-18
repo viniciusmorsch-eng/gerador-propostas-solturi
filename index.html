@@ -284,6 +284,10 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
       <div class="fields">
         <div class="f full"><label for="f-cliente">Cliente ou empreendimento</label><input id="f-cliente" data-k="cliente" placeholder="Ex.: Residencial Villa dos Corais"></div>
         <div class="f full"><label for="f-resp">Responsável (opcional)</label><input id="f-resp" data-k="responsavel" placeholder="Ex.: Marco Agostini"></div>
+        <div class="f"><label for="f-cidade">Cidade do cliente</label><input id="f-cidade" data-k="local.cidade" placeholder="Ex.: Blumenau - SC"></div>
+        <div class="f"><label for="f-km">Distância de Jaraguá do Sul (km)</label><input id="f-km" data-k="local.km" inputmode="decimal" placeholder="Ex.: 62"></div>
+        <div class="full" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><button class="btn small" type="button" id="btn-km">Calcular distância</button><span class="hint" id="km-status"></span></div>
+        <span class="hint full" id="desloc-resumo" style="margin-top:-4px"></span>
         <label class="check full" for="f-infra" data-tipo="recarga"><input type="checkbox" id="f-infra" data-k="infraComum"> Proposta de infraestrutura comum do prédio</label>
         <div class="f full" data-tipo="recarga"><label for="f-infratxt">Texto exibido na apresentação</label><textarea id="f-infratxt" data-k="infraComumTexto" style="min-height:96px"></textarea></div>
       </div>
@@ -314,7 +318,8 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     <details class="sec" data-tipo="analisador" open>
       <summary>Valor e condições</summary>
       <div class="fields">
-        <div class="f"><label for="a-valor">Valor total (R$)</label><input id="a-valor" data-k="valor" inputmode="decimal" placeholder="0,00"></div>
+        <div class="f"><label for="a-valor">Valor total (R$)</label><input id="a-valor" data-k="valor" inputmode="decimal" placeholder="0,00">
+          <span class="hint desloc-manual"></span></div>
         <div class="f"><label for="a-parc">Parcelamento (até x vezes)</label><input id="a-parc" data-k="an.parcelas" inputmode="numeric"></div>
         <div class="f"><label for="a-pinst">Prazo de instalação (dias úteis)</label><input id="a-pinst" data-k="an.prazoInstal" inputmode="numeric"></div>
         <div class="f"><label for="a-prel">Prazo do relatório (dias úteis)</label><input id="a-prel" data-k="an.prazoRel" inputmode="numeric"></div>
@@ -394,7 +399,8 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
         <label class="check full" for="f-vauto"><input type="checkbox" id="f-vauto" data-k="valorAuto"> Calcular pelo ajuste de valores</label>
         <div class="f full" id="vauto-campos"><label for="f-infraval">Infraestrutura e serviços (R$)</label><input id="f-infraval" data-k="infraValor" inputmode="decimal" placeholder="Ex.: 12.500,00">
           <span class="hint" id="vauto-resumo"></span></div>
-        <div class="f"><label for="f-valor">Valor total (R$)</label><input id="f-valor" data-k="valor" inputmode="decimal" placeholder="188.946,00"></div>
+        <div class="f"><label for="f-valor">Valor total (R$)</label><input id="f-valor" data-k="valor" inputmode="decimal" placeholder="188.946,00">
+          <span class="hint desloc-manual"></span></div>
         <div class="f"><label for="f-abr">O valor se refere a</label>
           <select id="f-abr" data-k="abrangencia"><option value="">Não informar</option><option value="todo">Todo o empreendimento</option><option value="bloco">Cada bloco ou torre</option><option value="unidade">Cada unidade (casa ou apartamento)</option><option value="vaga">Cada vaga</option><option value="estacao">Cada estação de recarga</option></select></div>
         <div class="f"><label for="f-gar">Garantia do produto (meses)</label><input id="f-gar" data-k="garantiaProduto" inputmode="numeric"></div>
@@ -508,6 +514,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
       validade: "15 dias úteis",
       cliente: "",
       responsavel: "",
+      local: { cidade: "", km: "" },
       rep: { nome: "", tel: "", cargo: "Representante comercial" },
       site: { circuito: "", potenciaDisp: "", internet: "Wi-Fi ou 4G", tensao: "380", trafo: "", trafoIncluso: false, pontos: "", tipo: "Comercial", alimentacao: "Trifásica 380 V" },
       estacao: { qtd: "1", modelo: "", linha: "WEMOB WEG", potencia: "", corrente: "CA", conectores: "" },
@@ -598,7 +605,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     const out = Object.assign({}, b, s || {});
     if (out.tipo !== "analisador" && out.tipo !== "instalacao") out.tipo = "recarga";
     if (!out.uid) out.uid = newUid();
-    ["rep", "site", "estacao", "retorno", "an", "opc"].forEach(function (k) { out[k] = Object.assign({}, b[k], (s && s[k]) || {}); });
+    ["rep", "site", "estacao", "retorno", "an", "opc", "local"].forEach(function (k) { out[k] = Object.assign({}, b[k], (s && s[k]) || {}); });
     if (!s || !s.estacao || s.estacao.modelo == null) out.estacao.modelo = detectModelo(out.estacao);
     out.estacoesExtra = (Array.isArray(s && s.estacoesExtra) ? s.estacoesExtra : []).map(function (e) { return Object.assign({}, EST_VAZIA, e || {}); });
     if (s && s.valorAuto == null) out.valorAuto = false; /* propostas antigas: valor total digitado */
@@ -770,8 +777,8 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     if (state.opc.padrao) { const v = padraoValorNum(); if (isNaN(v)) falta.push(state.opc.padraoId ? "padrão de entrada" : "padrão de entrada (escolha na lista)"); else pad = v; }
     let trf = 0;
     if (state.opc.trafo) { const v = trafoValorNum(); if (isNaN(v)) falta.push(state.opc.trafoId ? "transformador" : "transformador (escolha a potência)"); else trf = v; }
-    const infra = num(state.infraValor);
-    return { est: est, tot: tot, pad: pad, trf: trf, infra: isNaN(infra) ? 0 : infra, total: est + tot + pad + trf + (isNaN(infra) ? 0 : infra), falta: Array.from(new Set(falta)) };
+    const infra = num(state.infraValor), desl = deslocNum();
+    return { est: est, tot: tot, pad: pad, trf: trf, desl: desl, infra: isNaN(infra) ? 0 : infra, total: est + tot + pad + trf + desl + (isNaN(infra) ? 0 : infra), falta: Array.from(new Set(falta)) };
   }
   function syncValor() {
     if (!state.valorAuto || state.tipo === "analisador") return;
@@ -783,6 +790,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     if (state.totem) parts.push("Totens " + money(c.tot, 2));
     if (state.opc.padrao) parts.push("Padrão " + money(c.pad, 2));
     if (state.opc.trafo) parts.push("Transformador " + money(c.trf, 2));
+    if (c.desl > 0) parts.push("Deslocamento " + money(c.desl, 2));
     parts.push("Infraestrutura e serviços " + money(c.infra, 2));
     return parts.join(" · ") + (c.falta.length ? ". Sem valor na tabela: " + c.falta.join(", ") + "." : "");
   }
@@ -820,14 +828,28 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     else if (!hasCharger() && !arr.some(function (x) { return /carregador|esta[cç][aã]o de recarga|esta[cç][oõ]es de recarga/i.test(x); })) arr.unshift("Estações de recarga (carregadores)");
     return arr;
   }
-  function valorTxt() { const v = num(state.valor); return isNaN(v) ? "R$ [valor]" : money(v, 2); }
+  /* deslocamento: base em Jaraguá do Sul/SC; até 50 km sem custo, acima disso R$ 1,50 por km adicional (distância de ida, por estrada) */
+  const ORIGEM = { nome: "Jaraguá do Sul/SC", lat: -26.4851, lon: -49.0713 }, KM_FRANQUIA = 50, KM_VALOR = 1.5;
+  function cidadeTxt() { return String((state.local && state.local.cidade) || "").trim(); }
+  function kmNum() { const k = num(state.local && state.local.km); return isNaN(k) || k < 0 ? NaN : k; }
+  function kmExtra() { const k = kmNum(); return isNaN(k) ? 0 : Math.max(0, Math.round(k) - KM_FRANQUIA); }
+  function deslocNum() { return Math.round(kmExtra() * KM_VALOR * 100) / 100; }
+  function deslocDesc() {
+    const k = kmNum(), c = cidadeTxt() || "[cidade do cliente]";
+    return fmt(Math.round(k)) + " km de " + ORIGEM.nome + " até " + c + ": " + KM_FRANQUIA + " km sem custo e " + fmt(kmExtra()) + " km adicionais a " + money(KM_VALOR, 2) + " por km.";
+  }
+  /* valor total da proposta: no cálculo automático o deslocamento já está somado; no valor digitado, ele é somado aqui */
+  function valorManual() { return state.tipo === "analisador" || !state.valorAuto; }
+  function valorTotalNum() { const v = num(state.valor); return isNaN(v) ? NaN : v + (valorManual() ? deslocNum() : 0); }
+  function valorTxt() { const v = valorTotalNum(); return isNaN(v) ? "R$ [valor]" : money(v, 2); }
+  function cidadeLinha() { const c = cidadeTxt(); return c ? '<span style="font-size:13px;line-height:1.35;color:#5B6382">' + esc(c) + '</span>' : ""; }
   function clienteTxt() { return or(state.cliente, "Nome do cliente"); }
   function plat() { return String(state.plataforma || "").trim() || "[plataforma]"; }
 
   function dre() {
     const r = state.retorno;
     const preco = num(r.preco), custo = num(r.custo), kwhR = num(r.kwhRecarga), imp = num(r.impostos) / 100, take = num(r.take) / 100, ir = num(r.ir) / 100;
-    const inv = num(state.valor);
+    const inv = valorTotalNum();
     return [r.c1, r.c2, r.c3].map(function (c) {
       const rec = num(c);
       const kwh = rec * kwhR, bruta = kwh * preco, impostos = bruta * imp, liq = bruta - impostos;
@@ -855,6 +877,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     cable: '<path d="M8 3v4M16 3v4"></path><path d="M6 7h12v3a6 6 0 0 1-12 0z"></path><path d="M12 16v2a3 3 0 0 0 3 3h5"></path>',
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>',
     sun: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"></path>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle>',
     alert: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"></path><path d="M12 8v5M12 16v.5"></path>'
   };
   function iconFor(m) {
@@ -862,6 +885,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     if (m.auto || /esta[cç]/.test(t) || /carregador/.test(t)) return "charger";
     if (/totem|pedestal/.test(t)) return "totem";
     if (/transformador/.test(t)) return "bolt";
+    if (/deslocamento/.test(t)) return "pin";
     if (/padr[aã]o/.test(t)) return "panel";
     if (/smart|gest[aã]o de carga/.test(t)) return "gauge";
     if (/eletrocalha|calha|eletroduto|leito|perfilado/.test(t)) return "tray";
@@ -902,8 +926,8 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
 
   function pCover() {
     const resp = String(state.responsavel || "").trim();
-    const who = resp ? '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + esc(resp) + '</b><span style="font-size:13px;line-height:1.35;color:#5B6382">' + clienteTxt() + '</span>'
-      : '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + clienteTxt() + '</b>';
+    const who = (resp ? '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + esc(resp) + '</b><span style="font-size:13px;line-height:1.35;color:#5B6382">' + clienteTxt() + '</span>'
+      : '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + clienteTxt() + '</b>') + cidadeLinha();
     const meta = function (l, v) { return '<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#6A6F86">' + l + '</span>' + v + '</div>'; };
     const val = function (v) { return '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + v + '</b>'; };
     return '<div class="pg cover">' +
@@ -1075,15 +1099,20 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
       return '<div class="modrow">' + badge({ titulo: o.titulo, incluso: true }, 36) + '<div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:#1450A8">' + esc(o.titulo) + '</b><span class="pg-small">' + esc(o.curto) + '</span></div>' +
         (o.valor ? '<div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span style="font-size:15px;font-weight:600;color:#1450A8;font-variant-numeric:tabular-nums">' + esc(o.valor) + '</span>' + OK + '</div>' : OK) + '</div>';
     }).join("");
+    const deslRow = deslocNum() > 0
+      ? '<div class="modrow">' + badge({ titulo: "Deslocamento", incluso: true }, 36) + '<div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:#1450A8">Deslocamento</b><span class="pg-small">' + esc(deslocDesc()) + '</span></div>' +
+        '<div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span style="font-size:15px;font-weight:600;color:#1450A8;font-variant-numeric:tabular-nums">' + money(deslocNum(), 2) + '</span>' + OK + '</div></div>'
+      : '';
     if (state.totem) incl.push("Totem");
     if (state.smart) incl.push("Smart Charging");
     opcionais().forEach(function (o) { incl.push(o.titulo); });
-    const nLinhas = modsView().length + (state.smart ? 1 : 0) + (state.totem ? 1 : 0) + opcionais().length;
+    if (deslRow) incl.push("Deslocamento");
+    const nLinhas = modsView().length + (state.smart ? 1 : 0) + (state.totem ? 1 : 0) + opcionais().length + (deslRow ? 1 : 0);
     const tight = nLinhas >= 5;
     const cover = incl.length > 1 ? incl.slice(0, -1).join(", ") + " e " + incl[incl.length - 1] : (incl[0] || "");
     return page(
       '<div class="pg-titlerow"><div class="pg-titleblock">' + eyebrow("trend", sec, "INVESTIMENTO") + '<h1 class="pg-h1">Investimento do projeto.</h1></div><p class="pg-aside">Um valor único, que reúne os grupos do escopo de fornecimento.</p></div>' +
-      '<div class="' + (tight ? "inv-tight" : "") + '" style="display:flex;flex-direction:column"><span class="pg-label" style="padding-bottom:8px;border-bottom:1.5px solid #1450A8">O QUE O VALOR TOTAL COBRE</span>' + rows + totemRow + smartRow + optRows + '</div>' +
+      '<div class="' + (tight ? "inv-tight" : "") + '" style="display:flex;flex-direction:column"><span class="pg-label" style="padding-bottom:8px;border-bottom:1.5px solid #1450A8">O QUE O VALOR TOTAL COBRE</span>' + rows + totemRow + smartRow + optRows + deslRow + '</div>' +
       '<div class="card" style="display:flex;align-items:center;gap:20px">' +
         '<span style="width:42px;height:42px;flex:none;border-radius:50%;background:#FDF0E6;display:flex;align-items:center;justify-content:center">' + svg("trend", 21, "#B5560C", 1.8) + '</span>' +
         '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px"><span class="pg-h3">' + (state.abrangencia && state.abrangencia !== "todo" ? "Valor do investimento" : "Valor total do investimento") + '</span><span style="font-size:13px;line-height:1.45;color:#56607A">' + esc(cover) + '</span></div>' +
@@ -1110,7 +1139,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     };
     const int = function (x) { return okN(x) ? fmt(Math.round(x)) : "n/d"; };
     const one = function (x) { return okN(x) ? fmt(x, 1) : "n/d"; };
-    const inv = num(state.valor);
+    const inv = valorTotalNum();
     const pot = Array.from(new Set(allStations().map(function (e) { return String(e.potencia || "").trim(); }).filter(Boolean))).join(" + ");
     return page(
       '<div class="pg-titlerow"><div class="pg-titleblock">' + eyebrow("bars", sec, "ESTIMATIVA DE RETORNO") + '<h1 class="pg-h1">DRE mensal estimado.</h1></div><p class="pg-aside">Eletroposto ' + (pot ? esc(pot) : "[potência]") + ' · custo de compra da energia R$ ' + esc(r.custo) + '/kWh.</p></div>' +
@@ -1134,6 +1163,14 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
       n, t);
   }
 
+  /* condições: regra do deslocamento, quando a cidade ou a distância foram informadas */
+  function deslocItem(item) {
+    const c = cidadeTxt(), k = kmNum();
+    if (!c && isNaN(k)) return "";
+    const regra = "Atendimento a partir de " + ORIGEM.nome + ". Até " + KM_FRANQUIA + " km, sem custo de deslocamento; acima disso, " + money(KM_VALOR, 2) + " por km adicional até a cidade do cliente.";
+    const caso = isNaN(k) ? "" : deslocNum() > 0 ? " Para " + esc(c || "a cidade do cliente") + " (" + fmt(Math.round(k)) + " km), o deslocamento é de " + money(deslocNum(), 2) + ", já incluso no valor total." : " " + esc(c || "A cidade do cliente") + " fica a " + fmt(Math.round(k)) + " km: sem custo de deslocamento.";
+    return item("Deslocamento", regra + caso);
+  }
   function pCondicoes(sec, n, t) {
     const item = function (t1, t2) { return '<div style="display:flex;flex-direction:column;gap:6px;border-top:1.5px solid #1450A8;padding-top:14px"><span style="font-size:18px;font-weight:600;color:#1450A8">' + t1 + '</span><p class="pg-small">' + t2 + '</p></div>'; };
     const prazo = String(state.prazo || "").trim();
@@ -1148,6 +1185,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
           ? "Instalação: 12 meses a partir da conclusão dos serviços. Materiais fornecidos pela Solturi: " + (String(state.garantiaProduto || "").trim() ? esc(String(state.garantiaProduto).trim()) : "[prazo]") + " meses, conforme o termo de cada fabricante. A garantia da estação segue com o cliente, junto ao fabricante."
           : "Instalação: 12 meses a partir da conclusão dos serviços. Equipamentos: " + (String(state.garantiaProduto || "").trim() ? esc(String(state.garantiaProduto).trim()) : "[prazo]") + " meses, conforme o termo de garantia do fabricante.") +
         item("Validade", or(state.validade, "validade") + " a partir da emissão (" + or(state.emissao, "dd/mm/aaaa") + "). Valores sujeitos à disponibilidade de estoque.") +
+        deslocItem(item) +
       '</div>' +
       (nl.length ? '<div class="pg-band" style="padding:20px 24px;gap:12px"><span class="pg-label">NÃO INCLUSO NESTA PROPOSTA</span><ul class="pg-list" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;row-gap:8px">' + nl.map(function (x) { return '<li class="pg-li">' + esc(x) + '</li>'; }).join("") + '</ul></div>' : "") +
       (state.smart ? '<p style="font-size:13px;line-height:1.55;color:#56607A"><b style="font-weight:600;color:#1450A8">Compatibilidade.</b> Estações de outros fabricantes integradas ao Smart Charging devem atender ao protocolo OCPP 1.6J, incluindo perfis de carga (SetChargingProfile) e leitura de potência por fase.</p>' : ""),
@@ -1167,8 +1205,8 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
 
   function aCover() {
     const resp = String(state.responsavel || "").trim();
-    const who = resp ? '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + esc(resp) + '</b><span style="font-size:13px;line-height:1.35;color:#5B6382">' + clienteTxt() + '</span>'
-      : '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + clienteTxt() + '</b>';
+    const who = (resp ? '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + esc(resp) + '</b><span style="font-size:13px;line-height:1.35;color:#5B6382">' + clienteTxt() + '</span>'
+      : '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + clienteTxt() + '</b>') + cidadeLinha();
     const meta = function (l, v) { return '<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;font-weight:600;letter-spacing:.08em;color:#6A6F86">' + l + '</span>' + v + '</div>'; };
     const val = function (v) { return '<b style="font-size:17px;font-weight:600;line-height:1.3;color:#1450A8">' + v + '</b>'; };
     return '<div class="pg cover">' +
@@ -1294,9 +1332,9 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
   }
 
   function aInvest(sec, n, t) {
-    const a = state.an, D = anD();
+    const a = state.an, D = anD(), comD = deslocNum() > 0;
     const row = function (lt, t1, t2, tag, off) {
-      return '<div class="modrow' + (off ? " off" : "") + '" style="align-items:flex-start;padding:16px 0"><span class="lt">' + lt + '</span><div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:' + (off ? "#6A6F86" : "#1450A8") + '">' + t1 + '</b><span class="pg-small">' + t2 + '</span></div>' + tag + '</div>';
+      return '<div class="modrow' + (off ? " off" : "") + '" style="align-items:flex-start;padding:' + (comD ? 11 : 16) + 'px 0"><span class="lt">' + lt + '</span><div style="flex:1 1 0;display:flex;flex-direction:column;gap:4px"><b style="font-size:16px;font-weight:600;color:' + (off ? "#6A6F86" : "#1450A8") + '">' + t1 + '</b><span class="pg-small">' + t2 + '</span></div>' + tag + '</div>';
     };
     const np = anInt(a.parcelas, 1);
     const payItem = function (t1, t2) { return '<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:18px;font-weight:600;color:#1450A8">' + t1 + '</span><p class="pg-small">' + t2 + '</p></div>'; };
@@ -1306,18 +1344,19 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
         row("A", "Analisador de potência", "Locação do analisador de energia " + or(a.modelo, "modelo") + ", com sensores de corrente flexíveis, durante os " + diasTxt(D) + " de medição.", OK) +
         row("B", "Serviços de campo", "Deslocamento da equipe, instalação e retirada do equipamento no quadro por técnicos habilitados (NR-10).", OK) +
         row("C", "Análise e relatório técnico", "Tratamento dos registros, relatório com gráficos, capacidade disponível e recomendações, e apresentação dos resultados.", OK) +
+        (deslocNum() > 0 ? row("D", "Deslocamento", esc(deslocDesc()), '<div style="flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span style="font-size:15px;font-weight:600;color:#1450A8;font-variant-numeric:tabular-nums">' + money(deslocNum(), 2) + '</span>' + OK + '</div>') : "") +
         row("", "Período adicional de medição", "Prorrogação além dos " + diasTxt(D) + ", quando solicitada pelo cliente. Disponível como opcional.", NO, true) +
       '</div>' +
       '<div class="card" style="display:flex;align-items:center;gap:20px;border-top:3px solid #B5560C">' +
         '<span style="width:42px;height:42px;flex:none;border-radius:50%;background:#FDF0E6;display:flex;align-items:center;justify-content:center">' + svg("trend", 21, "#B5560C", 1.8) + '</span>' +
-        '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px"><span class="pg-h3">Valor total do investimento</span><span style="font-size:13px;line-height:1.45;color:#56607A">Equipamento, serviços de campo e relatório (A a C)</span></div>' +
+        '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px"><span class="pg-h3">Valor total do investimento</span><span style="font-size:13px;line-height:1.45;color:#56607A">Equipamento, serviços de campo e relatório (A a ' + (deslocNum() > 0 ? "C) e deslocamento (D)" : "C)") + '</span></div>' +
         '<span style="flex:none;font-size:26px;font-weight:600;letter-spacing:-.01em;color:#1450A8;font-variant-numeric:tabular-nums">' + valorTxt() + '</span>' +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:16px;border-top:1px solid #DCE3EE;padding-top:24px"><span class="pg-label">FORMAS DE PAGAMENTO</span><div class="grid2">' +
         payItem("À vista", "Condições negociadas diretamente com a Solturi.") +
         (np >= 2 ? payItem("Parcelado", "Em até " + vezes(np) + ".") : "") +
       '</div></div>',
-      n, t, null, "gap:28px");
+      n, t, null, comD ? "gap:20px" : "gap:28px");
   }
 
   function aCondicoes(sec, n, t) {
@@ -1331,6 +1370,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
         item("Responsabilidades do cliente", "Liberar o acesso ao quadro na instalação e na retirada, e manter o quadro fechado durante a medição, sem manuseio do equipamento.") +
         item("Guarda do equipamento", "Durante a medição, o analisador fica sob a guarda do cliente. Danos, perda ou manuseio indevido no período são de responsabilidade do cliente.") +
         item("Validade", or(state.validade, "validade") + " a partir da emissão (" + or(state.emissao, "dd/mm/aaaa") + "). Data de instalação sujeita à disponibilidade do equipamento na agenda.") +
+        deslocItem(item) +
       '</div>' +
       (nl.length ? '<div class="pg-band" style="padding:20px 24px;gap:12px"><span class="pg-label">NÃO INCLUSO NESTA PROPOSTA</span><ul class="pg-list" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;row-gap:8px">' + nl.map(function (x) { return '<li class="pg-li">' + esc(x) + '</li>'; }).join("") + '</ul></div>' : ""),
       n, t, SOLTURI_FOOT);
@@ -1437,6 +1477,11 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     document.getElementById("padrao-sugestao").textContent = ce ? "Pelo cálculo das estações: ligação " + ce.lig + ", disjuntor geral de " + ce.disj + " A." : "";
     const ps = padraoSel(), pvi = document.getElementById("o-padrao-valor"), psv = ps ? num(ps.valor) : NaN;
     pvi.placeholder = !isNaN(psv) ? "Tabela: " + fmt(psv, 2) : "Ex.: 4.800,00";
+    const kmv = kmNum(), dsl = deslocNum();
+    document.getElementById("desloc-resumo").textContent = isNaN(kmv) ? "Até " + KM_FRANQUIA + " km de Jaraguá do Sul, sem custo de deslocamento. Acima disso, " + money(KM_VALOR, 2) + " por km adicional, somado ao valor da proposta."
+      : dsl > 0 ? "Deslocamento: " + fmt(kmExtra()) + " km além dos " + KM_FRANQUIA + " km × " + money(KM_VALOR, 2) + " = " + money(dsl, 2) + ", somado ao valor da proposta."
+      : "Até " + KM_FRANQUIA + " km: sem custo de deslocamento.";
+    document.querySelectorAll(".desloc-manual").forEach(function (h) { h.textContent = dsl > 0 ? "Digite o valor sem o deslocamento: a proposta soma " + money(dsl, 2) + " e mostra " + valorTxt() + "." : ""; });
     const sg = trafoSugerido();
     document.getElementById("trafo-sugestao").textContent = !sg ? "Preencha a potência das estações para ver o transformador sugerido." :
       sg.item ? "Pelo cálculo das estações (" + kwTxt(sg.kw) + "): " + trafoNome(sg.item).replace("Autotransformador", "autotransformador") + " ou maior." :
@@ -1726,7 +1771,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     if (isNaN(n)) { say("Informe um número de proposta válido antes de salvar.", true); return; }
     if (n === PRECOS_NUM) { say("O Nº " + PRECOS_NUM + " é reservado para a tabela de preços. Use outro número.", true); return; }
     state.tabelaFixa = true;
-    const body = { numero: n, tipo: state.tipo === "analisador" || state.tipo === "instalacao" ? state.tipo : "recarga", cliente: String(state.cliente || ""), valor: String(state.valor || ""), emissao: String(state.emissao || ""), atualizadoEm: new Date().toISOString(), uid: state.uid, state: JSON.parse(JSON.stringify(Object.assign({}, state, { numeroAuto: false }))) };
+    const body = { numero: n, tipo: state.tipo === "analisador" || state.tipo === "instalacao" ? state.tipo : "recarga", cliente: String(state.cliente || ""), valor: isNaN(valorTotalNum()) ? String(state.valor || "") : fmt(valorTotalNum(), 2), emissao: String(state.emissao || ""), atualizadoEm: new Date().toISOString(), uid: state.uid, state: JSON.parse(JSON.stringify(Object.assign({}, state, { numeroAuto: false }))) };
     try { await db.doc("propostas/" + n).set(body); state.numeroAuto = false; dirty = false; saveDraft(); say("Proposta Nº " + n + " salva."); }
     catch (e) {
       if (e && e.code === "conflict" && e.next) {
@@ -1751,6 +1796,36 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     dirty = false; saveDraft(); fillForm(); render();
     say("Nova proposta Nº " + state.numero + " com emissão em " + state.emissao + ".");
   });
+
+  /* ---------- distância até o cliente (OpenStreetMap: Nominatim para a cidade, OSRM para a rota) ---------- */
+  const kmStatus = document.getElementById("km-status"), btnKm = document.getElementById("btn-km");
+  let kmReq = 0;
+  async function calcularKm() {
+    const cidade = cidadeTxt();
+    if (!cidade) { kmStatus.textContent = "Preencha a cidade do cliente."; return; }
+    const id = ++kmReq;
+    btnKm.disabled = true; kmStatus.textContent = "Calculando…";
+    try {
+      const q = cidade.replace(/\s+-\s+|\s*\/\s*/g, ", ") + ", Brasil";
+      const g = await (await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&accept-language=pt-BR&q=" + encodeURIComponent(q))).json();
+      if (id !== kmReq) return;
+      if (!g || !g.length) { kmStatus.textContent = "Cidade não encontrada. Confira o nome ou digite a distância."; return; }
+      const lat = +g[0].lat, lon = +g[0].lon;
+      const r = await (await fetch("https://router.project-osrm.org/route/v1/driving/" + ORIGEM.lon + "," + ORIGEM.lat + ";" + lon + "," + lat + "?overview=false")).json();
+      if (id !== kmReq) return;
+      const m = r && r.routes && r.routes[0] && r.routes[0].distance;
+      if (!(m >= 0)) { kmStatus.textContent = "Não foi possível calcular a rota. Digite a distância."; return; }
+      state.local.km = String(Math.round(m / 1000));
+      document.getElementById("f-km").value = state.local.km;
+      kmStatus.textContent = "Por estrada até " + (g[0].name || String(g[0].display_name || cidade).split(",")[0]).trim() + ": " + state.local.km + " km (ida). Confira e ajuste se precisar.";
+      saveDraft(); schedule();
+    } catch (e) {
+      if (id === kmReq) kmStatus.textContent = "Sem conexão com o serviço de mapas. Digite a distância.";
+    } finally { if (id === kmReq) btnKm.disabled = false; }
+  }
+  btnKm.addEventListener("click", calcularKm);
+  document.getElementById("f-cidade").addEventListener("change", function () { kmStatus.textContent = ""; if (cidadeTxt()) calcularKm(); });
+  document.getElementById("f-km").addEventListener("input", function () { kmStatus.textContent = ""; });
 
   /* ---------- ajuste de valores: painel ---------- */
   function setPrecos(p, doServidor) {

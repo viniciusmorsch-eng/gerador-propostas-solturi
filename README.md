@@ -6,6 +6,7 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 
 ## Como usar
 - Preencha os dados no formulário à esquerda; a prévia das páginas A4 atualiza na hora.
+- **Cidade do cliente** (em Cliente): aparece na capa, abaixo do nome do cliente. Ao preencher, o site calcula a distância por estrada a partir de Jaraguá do Sul/SC (mapas do OpenStreetMap); a distância pode ser ajustada à mão. Até 50 km não há custo de deslocamento; acima disso, cada km adicional custa R$ 1,50 (distância de ida). O deslocamento entra no valor total, aparece como linha no investimento e nas condições gerais. Com valor total digitado (ou no analisador), digite o valor sem o deslocamento: a proposta soma.
 - **Tipo de proposta:** recarga veicular, instalação (a estação é do cliente e aparece como "fornecida pelo cliente") ou analisador de potência.
 - **Adicionar estação** (em Estação e plataforma) inclui modelos diferentes na mesma proposta, até 6. Requisitos do local, padrão de entrada e transformador somam todas as estações.
 - **Opcionais** (totem, Smart Charging, padrão de entrada e transformador): só aparecem na proposta quando marcados, e aparecem como inclusos no valor.
