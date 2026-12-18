@@ -4,6 +4,16 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 
 **Abrir:** https://viniciusmorsch-eng.github.io/gerador-propostas-solturi/
 
+## Acesso (login e senha)
+- O site pede **usuário e senha**. Sem login, a planilha não entrega nem grava nenhuma proposta nem a tabela de preços.
+- A sessão vale 7 dias no mesmo navegador. **Sair** (no topo) encerra na hora.
+- **Criar usuário:** na planilha "Propostas Solturi", aba **Usuarios**, preencha uma linha nova com Login, Nome, Senha e Ativo = Sim. A senha digitada vira um código (hash) e some da planilha. Isso acontece na hora, se o script estiver dentro da planilha, ou no primeiro acesso ao site.
+- **Trocar senha:** apague o código da coluna Senha e digite a senha nova.
+- **Bloquear alguém:** mude Ativo para Não. A pessoa sai na próxima ação no site.
+- Depois de 5 senhas erradas, o usuário fica bloqueado por 15 minutos.
+- A coluna **Usuário** da aba Propostas mostra quem salvou cada proposta por último.
+- O código do site fica público no GitHub (o repositório é público). O que fica protegido pelo login são os dados da planilha: propostas salvas e tabela de preços.
+
 ## Como usar
 - Preencha os dados no formulário à esquerda; a prévia das páginas A4 atualiza na hora.
 - **Cidade do cliente** (em Cliente): aparece na capa, abaixo do nome do cliente. Ao preencher, o site calcula a distância por estrada a partir de Jaraguá do Sul/SC (mapas do OpenStreetMap); a distância pode ser ajustada à mão. Até 50 km não há custo de deslocamento; acima disso, cada km adicional custa R$ 1,50 (distância de ida). O deslocamento entra no valor total, aparece como linha no investimento e nas condições gerais. Com valor total digitado (ou no analisador), digite o valor sem o deslocamento: a proposta soma.
@@ -22,4 +32,4 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 
 ## Arquivos
 - `index.html`: o site inteiro. O link da planilha fica na constante `API_URL`.
-- `apps-script/Code.gs`: código do Apps Script publicado como App da Web (Executar como: Eu, Quem pode acessar: Qualquer pessoa). Se mudar o código, publique em Implantar › Gerenciar implantações › Editar › Nova versão, para manter o mesmo link.
+- `apps-script/Code.gs`: código do Apps Script publicado como App da Web (Executar como: Eu, Quem pode acessar: Qualquer pessoa). Se mudar o código, publique em Implantar › Gerenciar implantações › Editar › Nova versão, para manter o mesmo link. Depois de colar uma versão nova, rode a função `configurar` uma vez pelo editor (cria a aba Usuarios e codifica as senhas já digitadas).

@@ -2,10 +2,21 @@
  * Banco de propostas do Gerador de Propostas Solturi.
  * Cada proposta é uma linha da aba "Propostas". Publicar como App da Web:
  * Executar como: Eu · Quem pode acessar: Qualquer pessoa.
+ *
+ * Acesso com login e senha: os usuários ficam na aba "Usuarios".
+ * Para criar um usuário, preencha Login, Nome e Senha numa linha nova (Ativo: Sim).
+ * A senha digitada é trocada automaticamente por um código (hash) e deixa de ficar legível na planilha.
+ * Para bloquear alguém, mude Ativo para Não: a pessoa sai na próxima ação.
  */
 const ABA = "Propostas";
-const CABECALHO = ["Número", "Tipo", "Cliente", "Valor", "Emissão", "Atualizado em", "ID", "Dados"];
+const CABECALHO = ["Número", "Tipo", "Cliente", "Valor", "Emissão", "Atualizado em", "ID", "Dados", "Usuário"];
 const PRIMEIRO_NUMERO = 203;
+
+const ABA_USUARIOS = "Usuarios";
+const CAB_USUARIOS = ["Login", "Nome", "Senha", "Ativo"];
+const SESSAO_DIAS = 7;
+const MAX_TENTATIVAS = 5, BLOQUEIO_MIN = 15;
+const HASH_PREFIXO = "sha256$", HASH_VOLTAS = 200;
 
 /** Planilha: a do vínculo (se o script estiver dentro de uma) ou uma criada automaticamente. */
 function planilha_() {
@@ -21,10 +32,12 @@ function planilha_() {
   return nova;
 }
 
-/** Rode uma vez pelo editor para autorizar e criar a planilha. */
+/** Rode uma vez pelo editor para autorizar, criar as abas e proteger as senhas já digitadas. */
 function configurar() {
   const ss = planilha_();
   aba_();
+  abaUsuarios_();
+  protegerSenhas();
   const padrao = ss.getSheetByName("Página1") || ss.getSheetByName("Sheet1");
   if (padrao && ss.getSheets().length > 1) ss.deleteSheet(padrao);
   Logger.log("Planilha: " + ss.getUrl());
@@ -38,6 +51,8 @@ function aba_() {
     sh.appendRow(CABECALHO);
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, CABECALHO.length).setFontWeight("bold");
+  } else if (sh.getRange(1, CABECALHO.length).getValue() === "") {
+    sh.getRange(1, CABECALHO.length).setValue(CABECALHO[CABECALHO.length - 1]).setFontWeight("bold");
   }
   return sh;
 }
@@ -53,24 +68,136 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet(e) {
-  const propostas = linhas_().filter(function (r) { return r[0] !== ""; }).map(function (r) {
+/* ---------- usuários e senhas ---------- */
+
+function abaUsuarios_() {
+  const ss = planilha_();
+  let sh = ss.getSheetByName(ABA_USUARIOS);
+  if (!sh) {
+    sh = ss.insertSheet(ABA_USUARIOS);
+    sh.appendRow(CAB_USUARIOS);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, CAB_USUARIOS.length).setFontWeight("bold");
+    sh.getRange(2, 1, 200, CAB_USUARIOS.length).setNumberFormat("@");
+    sh.getRange(1, 6).setValue("Para criar um usuário: Login, Nome e Senha numa linha nova, Ativo = Sim. A senha vira um código ao ser usada.");
+  }
+  return sh;
+}
+
+function hash_(senha, sal) {
+  let h = sal + ":" + senha;
+  for (let i = 0; i < HASH_VOLTAS; i++) {
+    h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h, Utilities.Charset.UTF_8));
+  }
+  return h;
+}
+
+function senhaCodificada_(senha) {
+  const sal = Utilities.getUuid().replace(/-/g, "");
+  return HASH_PREFIXO + sal + "$" + hash_(senha, sal);
+}
+
+function confere_(senha, guardada) {
+  const p = String(guardada || "").split("$");
+  if (p.length !== 3 || p[0] + "$" !== HASH_PREFIXO) return false;
+  const a = hash_(senha, p[1]), b = p[2];
+  if (a.length !== b.length) return false;
+  let dif = 0;
+  for (let i = 0; i < a.length; i++) dif |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return dif === 0;
+}
+
+/** Troca por código (hash) toda senha digitada em texto na aba Usuarios. Pode ser rodada pelo editor. */
+function protegerSenhas() {
+  const sh = abaUsuarios_();
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return;
+  const rg = sh.getRange(2, 3, n, 1), vals = rg.getValues();
+  let mudou = false;
+  vals.forEach(function (r) {
+    const s = String(r[0] || "");
+    if (s && s.indexOf(HASH_PREFIXO) !== 0) { r[0] = senhaCodificada_(s); mudou = true; }
+  });
+  if (mudou) { rg.setNumberFormat("@"); rg.setValues(vals); }
+}
+
+/** Com o script dentro da planilha, a senha é codificada assim que é digitada. */
+function onEdit(e) {
+  try {
+    const sh = e && e.range && e.range.getSheet();
+    if (sh && sh.getName() === ABA_USUARIOS && e.range.getColumn() <= 3 && e.range.getLastColumn() >= 3) protegerSenhas();
+  } catch (err) {}
+}
+
+function ativo_(v) { return !/^(n|não|nao|no|false|0)$/i.test(String(v == null ? "" : v).trim()); }
+
+function usuario_(login) {
+  const sh = abaUsuarios_();
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return null;
+  const alvo = String(login || "").trim().toLowerCase();
+  if (!alvo) return null;
+  const r = sh.getRange(2, 1, n, CAB_USUARIOS.length).getValues().find(function (x) { return String(x[0]).trim().toLowerCase() === alvo; });
+  return r ? { login: String(r[0]).trim(), nome: String(r[1] || "").trim() || String(r[0]).trim(), senha: String(r[2] || ""), ativo: ativo_(r[3]) } : null;
+}
+
+/* ---------- sessões ---------- */
+
+function sessao_(token) {
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  const props = PropertiesService.getScriptProperties();
+  const raw = props.getProperty("s:" + token);
+  if (!raw) return null;
+  let s;
+  try { s = JSON.parse(raw); } catch (err) { return null; }
+  if (!s || s.exp < Date.now()) { props.deleteProperty("s:" + token); return null; }
+  const u = usuario_(s.login);
+  if (!u || !u.ativo) { props.deleteProperty("s:" + token); return null; }
+  return { login: u.login, nome: u.nome };
+}
+
+function limparSessoes_() {
+  const props = PropertiesService.getScriptProperties(), todas = props.getProperties(), agora = Date.now();
+  Object.keys(todas).forEach(function (k) {
+    if (k.indexOf("s:") !== 0) return;
+    try { if (JSON.parse(todas[k]).exp < agora) props.deleteProperty(k); } catch (err) { props.deleteProperty(k); }
+  });
+}
+
+function login_(req) {
+  protegerSenhas();
+  const login = String(req.login || "").trim().toLowerCase();
+  const cache = CacheService.getScriptCache(), chave = "f:" + login;
+  const falhas = Number(cache.get(chave) || 0);
+  if (falhas >= MAX_TENTATIVAS) return { ok: false, bloqueado: true, erro: "Muitas tentativas. Tente de novo em " + BLOQUEIO_MIN + " minutos." };
+  const u = usuario_(login);
+  if (!u || !u.ativo || !confere_(String(req.senha || ""), u.senha)) {
+    cache.put(chave, String(falhas + 1), BLOQUEIO_MIN * 60);
+    return { ok: false, erro: "Usuário ou senha incorretos." };
+  }
+  cache.remove(chave);
+  limparSessoes_();
+  const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+  PropertiesService.getScriptProperties().setProperty("s:" + token, JSON.stringify({ login: u.login, exp: Date.now() + SESSAO_DIAS * 86400000 }));
+  return { ok: true, token: token, nome: u.nome, login: u.login };
+}
+
+/* ---------- propostas ---------- */
+
+function lista_() {
+  return linhas_().filter(function (r) { return r[0] !== ""; }).map(function (r) {
     let state = {};
     try { state = JSON.parse(r[7] || "{}"); } catch (err) {}
     return { numero: Number(r[0]), tipo: r[1], cliente: r[2], valor: String(r[3]), emissao: String(r[4]), atualizadoEm: String(r[5]), uid: r[6], state: state };
   }).sort(function (a, b) { return b.numero - a.numero; });
-  return json_({ ok: true, propostas: propostas });
 }
 
-function doPost(e) {
+function salva_(p, quem) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    const req = JSON.parse(e.postData.contents || "{}");
-    if (req.action !== "save" || !req.proposta) return json_({ ok: false, erro: "requisição inválida" });
-    const p = req.proposta;
     const numero = Number(p.numero);
-    if (!numero) return json_({ ok: false, erro: "número inválido" });
+    if (!numero) return { ok: false, erro: "número inválido" };
     const sh = aba_();
     const dados = linhas_();
     let max = PRIMEIRO_NUMERO - 1, linha = -1;
@@ -82,15 +209,32 @@ function doPost(e) {
     if (linha > 0) {
       const uidExistente = sh.getRange(linha, 7).getValue();
       if (uidExistente && p.uid && uidExistente !== p.uid) {
-        return json_({ ok: false, conflict: true, next: max + 1 });
+        return { ok: false, conflict: true, next: max + 1 };
       }
     }
-    const valores = [[numero, p.tipo || "", p.cliente || "", p.valor || "", p.emissao || "", p.atualizadoEm || new Date().toISOString(), p.uid || "", JSON.stringify(p.state || {})]];
+    const valores = [[numero, p.tipo || "", p.cliente || "", p.valor || "", p.emissao || "", p.atualizadoEm || new Date().toISOString(), p.uid || "", JSON.stringify(p.state || {}), quem.login]];
     const destino = linha > 0 ? linha : sh.getLastRow() + 1;
-    sh.getRange(destino, 3, 1, 6).setNumberFormat("@");
+    sh.getRange(destino, 3, 1, 7).setNumberFormat("@");
     sh.getRange(destino, 1, 1, CABECALHO.length).setValues(valores);
-    return json_({ ok: true, numero: numero });
+    return { ok: true, numero: numero };
   } finally {
     lock.releaseLock();
   }
+}
+
+/* Sem login, nada é entregue: a lista também vem pelo POST, com o token no corpo. */
+function doGet(e) {
+  return json_({ ok: false, auth: false, erro: "login necessário" });
+}
+
+function doPost(e) {
+  let req = {};
+  try { req = JSON.parse((e && e.postData && e.postData.contents) || "{}"); } catch (err) { return json_({ ok: false, erro: "requisição inválida" }); }
+  if (req.action === "login") return json_(login_(req));
+  if (req.action === "logout") { if (/^[a-f0-9]{64}$/.test(req.token || "")) PropertiesService.getScriptProperties().deleteProperty("s:" + req.token); return json_({ ok: true }); }
+  const quem = sessao_(req.token);
+  if (!quem) return json_({ ok: false, auth: false, erro: "login necessário" });
+  if (req.action === "list") { protegerSenhas(); return json_({ ok: true, propostas: lista_(), usuario: quem }); }
+  if (req.action === "save" && req.proposta) return json_(salva_(req.proposta, quem));
+  return json_({ ok: false, erro: "requisição inválida" });
 }
