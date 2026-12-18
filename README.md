@@ -16,6 +16,7 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
   - Função em branco vale como SUPERVISOR. Usuários que já existiam quando a coluna foi criada viraram ADMIN.
 - Depois de 5 senhas erradas, o usuário fica bloqueado por 15 minutos.
 - Cada proposta guarda **quem a criou** (coluna Criado por, gravada no primeiro salvamento e que não muda mais) e **quem a alterou por último** (coluna Atualizado por). Na lista de propostas salvas aparece "por Nome" de quem criou; a busca também acha pelo autor. Propostas salvas antes do login ficam sem autor registrado.
+- **Gerar proposta, Baixar PDF e Baixar HTML salvam a proposta** na lista (com cliente preenchido e alterações ainda não salvas), para que toda proposta gerada apareça para os outros logins. A lista de propostas salvas mostra as de todos os usuários; ela se atualiza a cada 30 segundos e ao voltar para a guia.
 - **Portal Elettra (vendas):** a página de vendas do portal lê a lista de propostas com o login do próprio portal (Supabase). O Apps Script confere esse login no Supabase e só entrega a lista (não grava nada). Usa o acesso externo do Apps Script: depois de colar uma versão nova, rode `autorizarPortal` uma vez e aceite a autorização.
 - O código do site fica público no GitHub (o repositório é público). O que fica protegido pelo login são os dados da planilha: propostas salvas e tabela de preços.
 
