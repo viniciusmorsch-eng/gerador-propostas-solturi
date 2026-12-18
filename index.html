@@ -1794,6 +1794,7 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
       } catch (e) { /* sem conexão: mantém a última lista */ }
     }
     remoteRefresh = refresh;
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
     const q = { orderBy: function () { return q; }, limit: function () { return q; }, onSnapshot: function (next) { subs.push(next); refresh(); setInterval(refresh, 30000); return function () {}; } };
     return {
       collection: function () { return q; },
@@ -1883,21 +1884,32 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
     }, function () { db = null; renderSaved(); });
   })();
 
-  document.getElementById("btn-save").addEventListener("click", async function () {
-    if (!db) { say("O armazenamento não está disponível nesta visualização. Use “Baixar PDF” para guardar a proposta.", true); return; }
+  /* Salva a proposta na lista compartilhada. auto = true quando vem de Gerar proposta / Baixar PDF / Baixar HTML. */
+  async function salvarProposta(auto) {
+    if (!db) { if (!auto) say("O armazenamento não está disponível nesta visualização. Use “Baixar PDF” para guardar a proposta.", true); return false; }
     const n = parseInt(state.numero, 10);
-    if (isNaN(n)) { say("Informe um número de proposta válido antes de salvar.", true); return; }
-    if (n === PRECOS_NUM) { say("O Nº " + PRECOS_NUM + " é reservado para a tabela de preços. Use outro número.", true); return; }
+    if (isNaN(n)) { say("Informe um número de proposta válido antes de salvar.", true); return false; }
+    if (n === PRECOS_NUM) { say("O Nº " + PRECOS_NUM + " é reservado para a tabela de preços. Use outro número.", true); return false; }
     state.tabelaFixa = true;
+    /* o número fica definitivo antes de salvar: a lista atualizada não pode trocar o número desta proposta */
+    const eraAuto = state.numeroAuto; state.numeroAuto = false;
     const body = { numero: n, tipo: state.tipo === "analisador" || state.tipo === "instalacao" ? state.tipo : "recarga", cliente: String(state.cliente || ""), valor: isNaN(valorTotalNum()) ? String(state.valor || "") : fmt(valorTotalNum(), 2), emissao: String(state.emissao || ""), atualizadoEm: new Date().toISOString(), uid: state.uid, state: JSON.parse(JSON.stringify(Object.assign({}, state, { numeroAuto: false }))) };
-    try { await db.doc("propostas/" + n).set(body); state.numeroAuto = false; dirty = false; saveDraft(); say("Proposta Nº " + n + " salva."); }
+    try { await db.doc("propostas/" + n).set(body); state.numeroAuto = false; dirty = false; saveDraft(); say("Proposta Nº " + n + (auto ? " salva automaticamente na lista de propostas." : " salva.")); return true; }
     catch (e) {
       if (e && e.code === "conflict" && e.next) {
         const old = n; state.numero = String(e.next); body.numero = e.next; body.state.numero = String(e.next);
-        try { await db.doc("propostas/" + e.next).set(body); state.numeroAuto = false; dirty = false; saveDraft(); fillForm(); render(); say("O Nº " + old + " já tinha sido usado em outra proposta. Esta foi salva como Nº " + e.next + "."); return; }
+        try { await db.doc("propostas/" + e.next).set(body); state.numeroAuto = false; dirty = false; saveDraft(); fillForm(); render(); say("O Nº " + old + " já tinha sido usado em outra proposta. Esta foi salva como Nº " + e.next + "."); return true; }
         catch (e2) { e = e2; }
-      } if (e && e.code === "auth") return; if (e && e.code === "forbidden") { say(e.msg || "Seu acesso não permite alterar valores.", true); return; } say(e && e.code === "quota_exceeded" ? "Limite de propostas salvas atingido. Exclua propostas antigas para salvar novas." : "Não foi possível salvar agora. Tente de novo em instantes.", true); }
-  });
+      }
+      state.numeroAuto = eraAuto;
+      if (e && e.code === "auth") return false; if (e && e.code === "forbidden") { say(e.msg || "Seu acesso não permite alterar valores.", true); return false; } say(e && e.code === "quota_exceeded" ? "Limite de propostas salvas atingido. Exclua propostas antigas para salvar novas." : (auto ? "A proposta foi gerada, mas não foi possível salvá-la na lista agora. Clique em “Salvar proposta” depois." : "Não foi possível salvar agora. Tente de novo em instantes."), true); return false; }
+  }
+  document.getElementById("btn-save").addEventListener("click", function () { salvarProposta(false); });
+  /* Toda proposta gerada com cliente preenchido e alterações não salvas entra na lista, para todos os logins verem. */
+  async function salvarAoGerar() {
+    if (!db || !dirty || !String(state.cliente || "").trim()) return;
+    await salvarProposta(true);
+  }
 
   let newArmed = 0;
   const btnNew = document.getElementById("btn-new");
@@ -2037,6 +2049,7 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
     if (!downloads) return;
     if (!window.html2canvas || !window.jspdf) { say("O gerador de PDF não carregou. Use “Baixar HTML” e imprima pelo navegador.", true); return; }
     btnPdf.disabled = true; const old = btnPdf.textContent; btnPdf.textContent = "Gerando PDF…";
+    try { await salvarAoGerar(); } catch (e) { /* segue com o PDF */ }
     const host = document.getElementById("export-host");
     try {
       host.innerHTML = buildPages().map(function (p) { return p.html; }).join("");
@@ -2090,15 +2103,18 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
 
   btnHtml.addEventListener("click", async function () {
     if (!downloads) return;
+    try { await salvarAoGerar(); } catch (e) { /* segue com o arquivo */ }
     try { await downloads.save({ filename: fileBase() + ".html", data: propostaDoc(buildPages()) }); say("Arquivo HTML salvo. Abra no navegador e use Imprimir ou Salvar PDF."); }
     catch (e) { handleSaveErr(e); }
   });
 
   /* Gerar proposta: abre a proposta pronta em outra guia do navegador */
-  document.getElementById("btn-gerar").addEventListener("click", function () {
+  document.getElementById("btn-gerar").addEventListener("click", async function () {
     let w = null;
     try { w = window.open("", "_blank"); } catch (e) { w = null; }
     if (!w) { say("O navegador bloqueou a nova guia. Permita pop-ups para este site ou use “Baixar HTML”.", true); return; }
+    try { w.document.write('<p style="font-family:sans-serif;color:#5B6382;padding:24px">Montando a proposta…</p>'); } catch (e) { /* guia ainda carregando */ }
+    try { await salvarAoGerar(); } catch (e) { /* segue com a proposta */ }
     try {
       w.document.open(); w.document.write(propostaDoc(buildPages())); w.document.close();
       say("Proposta Nº " + (state.numero || "—") + " aberta em outra guia.");
