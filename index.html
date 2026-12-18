@@ -167,13 +167,20 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
 /* ===== Login ===== */
-body.travado .bar, body.travado .layout { visibility: hidden; }
+body.travado .bar, body.travado .layout, body.travado .visor { visibility: hidden; }
 .login { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(100% 60% at 0% 0%, rgba(192, 140, 255, .14), transparent 60%), radial-gradient(100% 60% at 100% 100%, rgba(79, 195, 247, .12), transparent 60%), var(--bg); }
 .login-card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 30px 28px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); color: var(--ink); }
 .login-card h1 { margin: 6px 0 0; font-family: var(--font-h); font-size: 21px; font-weight: 700; }
 .login-card .f { display: flex; flex-direction: column; gap: 6px; }
 .login-card .btn { min-height: 44px; justify-content: center; }
 .login-erro { margin: 0; min-height: 18px; font-size: 13px; color: var(--err); }
+
+/* ===== Visor da proposta pronta (?ver=Nº) ===== */
+.visor { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; background: #8A8F9C; }
+.visor[hidden] { display: none; }
+.visor-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line); font-size: 14px; }
+.visor-bar div { display: flex; flex-wrap: wrap; gap: 8px; }
+.visor iframe { flex: 1 1 auto; width: 100%; border: 0; background: #8A8F9C; }
 
 /* ===== Folhas da proposta (cores fixas de impressão) ===== */
 .pg { position: relative; width: 794px; height: 1123px; overflow: hidden; background: #FFFFFF; color: #14203A; font-family: 'Manrope', system-ui, sans-serif; padding: 44px 72px 48px; display: flex; flex-direction: column; font-size: 14px; line-height: 1.4; }
@@ -251,6 +258,11 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
 .cover h1 { font-family: 'Montserrat', 'Manrope', system-ui, sans-serif; font-weight: 700 !important; }
 .cv-arc { position: absolute !important; border-radius: 50%; }
 </style>
+
+<div class="visor" id="visor" hidden>
+  <div class="visor-bar"><span id="visor-titulo">Proposta</span><div><button class="btn" type="button" id="visor-editar">Abrir no gerador</button><button class="btn primary" type="button" id="visor-fechar">Fechar</button></div></div>
+  <iframe id="visor-doc" title="Proposta pronta"></iframe>
+</div>
 
 <div class="login" id="login" hidden>
   <form class="login-card" id="login-form" autocomplete="on" novalidate>
@@ -653,18 +665,6 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
   function getPath(o, p) { return p.split(".").reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
   function setPath(o, p, v) { const ks = p.split("."); let c = o; for (let i = 0; i < ks.length - 1; i++) { if (c[ks[i]] == null) c[ks[i]] = {}; c = c[ks[i]]; } c[ks[ks.length - 1]] = v; }
 
-  /* ---------- state ---------- */
-  let state = null;
-  try { const raw = localStorage.getItem(DRAFT_KEY); if (raw) state = normalize(JSON.parse(raw)); } catch (e) { state = null; }
-  if (!state) state = blank(null);
-  let nextNumber = FIRST_NUMBER;
-
-  /* ---------- tabela de preços (Ajuste de valores) ----------
-     Fica salva junto com as propostas, como o registro Nº 1 do tipo "precos".
-     Cada proposta guarda uma cópia (state.tabela): propostas salvas não mudam quando a tabela muda. */
-  const PRECOS_NUM = 1, PRECOS_CACHE = "solturi-tabela-precos-v1";
-  const TOTEM_CAT = { ac7: "pequeno", ac23: "pequeno", ac46: "pequeno", dc30: "medio", dc40: "medio", dc60: "grande", dc80: "grande" };
-  const TOTENS = [["pequeno", "Totem pequeno", "Estações de 7,4 a 46 kW (CA)"], ["medio", "Totem médio", "Estações de 30 e 40 kW (CC)"], ["grande", "Totem grande", "Estações de 60 e 80 kW (CC)"]];
   /* autotransformadores (tabela de preços com validade até 30/09): fase, kVA, grau de proteção e valor inicial */
   const TRAFOS = [
     ["mono", 4, "IP23", "2.545,83"], ["mono", 4, "IP55", "3.872,96"],
@@ -686,6 +686,19 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
              tensao: t[0] === "mono" ? "0-127/0-220 V" : "0-380/0-220 V", local: ext ? "externo" : "interno", instal: ext ? "instalação externa" : "instalação interna" };
   });
   function trafoNome(x) { return "Autotransformador " + (x.fase === "mono" ? "monofásico" : "trifásico") + " de " + x.kva + " kVA"; }
+
+  /* ---------- state ---------- */
+  let state = null;
+  try { const raw = localStorage.getItem(DRAFT_KEY); if (raw) state = normalize(JSON.parse(raw)); } catch (e) { state = null; }
+  if (!state) state = blank(null);
+  let nextNumber = FIRST_NUMBER;
+
+  /* ---------- tabela de preços (Ajuste de valores) ----------
+     Fica salva junto com as propostas, como o registro Nº 1 do tipo "precos".
+     Cada proposta guarda uma cópia (state.tabela): propostas salvas não mudam quando a tabela muda. */
+  const PRECOS_NUM = 1, PRECOS_CACHE = "solturi-tabela-precos-v1";
+  const TOTEM_CAT = { ac7: "pequeno", ac23: "pequeno", ac46: "pequeno", dc30: "medio", dc40: "medio", dc60: "grande", dc80: "grande" };
+  const TOTENS = [["pequeno", "Totem pequeno", "Estações de 7,4 a 46 kW (CA)"], ["medio", "Totem médio", "Estações de 30 e 40 kW (CC)"], ["grande", "Totem grande", "Estações de 60 e 80 kW (CC)"]];
   function precosPadrao() {
     return {
       estacoes: { ac7: "", ac23: "", ac46: "", dc30: "", dc40: "", dc60: "", dc80: "", dc120: "" },
@@ -1841,13 +1854,43 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
   savedEl.addEventListener("click", function (e) {
     const b = e.target.closest("button[data-open]"); if (!b) return;
     const d = savedDocs.find(function (x) { return String(x.numero) === b.dataset.open; });
-    if (!d) return;
+    if (d) abrirNoGerador(d);
+  });
+  function abrirNoGerador(d) {
     state = normalize(JSON.parse(JSON.stringify(d.state || {})));
     state.numeroAuto = false;
     dirty = false; saveDraft(); fillForm(); render();
     const autor = d.criadoPorNome || d.criadoPor || "";
     say("Proposta Nº " + state.numero + " aberta." + (autor ? " Criada por " + autor + "." : ""));
-  });
+  }
+
+  /* ---------- visor: endereço ?ver=Nº mostra a proposta pronta, sem mexer no rascunho de quem está usando ---------- */
+  let verPendente = (function () { const v = new URLSearchParams(location.search).get("ver"); return v && /^\d{1,9}$/.test(v) ? v : null; })();
+  let visorDoc = null;
+  const visorEl = document.getElementById("visor");
+  function mostrarProposta(d) {
+    const salvo = state; let html = "";
+    try { state = normalize(JSON.parse(JSON.stringify(d.state || {}))); state.numeroAuto = false; html = propostaDoc(buildPages()); }
+    finally { state = salvo; }
+    visorDoc = d;
+    const autor = d.criadoPorNome || d.criadoPor || "";
+    document.getElementById("visor-titulo").textContent = "Proposta Nº " + d.numero + " · " + (d.cliente || "sem cliente") + (autor ? " · criada por " + autor : "");
+    document.getElementById("visor-doc").srcdoc = html;
+    visorEl.hidden = false;
+  }
+  function fecharVisor() {
+    visorEl.hidden = true; visorDoc = null;
+    document.getElementById("visor-doc").srcdoc = "";
+    try { const u = new URL(location.href); u.searchParams.delete("ver"); history.replaceState(null, "", u.pathname + u.search + u.hash); } catch (e) { /* endereço fica como está */ }
+  }
+  document.getElementById("visor-fechar").addEventListener("click", fecharVisor);
+  document.getElementById("visor-editar").addEventListener("click", function () { const d = visorDoc; fecharVisor(); if (d) abrirNoGerador(d); });
+  function verificarVer() {
+    if (!verPendente) return;
+    const alvo = verPendente; verPendente = null;
+    const d = savedDocs.find(function (x) { return String(x.numero) === alvo; });
+    if (d) mostrarProposta(d); else say("A proposta Nº " + alvo + " não está na lista de propostas salvas.", true);
+  }
   renderSaved();
   document.getElementById("saved-busca").addEventListener("input", function (e) { e.stopPropagation(); renderSaved(); });
   document.getElementById("saved-busca").addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
@@ -1881,6 +1924,7 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
       nextNumber = Math.max(FIRST_NUMBER, max + 1);
       if (state.numeroAuto && String(state.numero) !== String(nextNumber)) { state.numero = String(nextNumber); fillForm(); render(); saveDraft(); }
       renderSaved();
+      verificarVer();
     }, function () { db = null; renderSaved(); });
   })();
 
