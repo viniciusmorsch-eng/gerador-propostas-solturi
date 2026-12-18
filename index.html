@@ -380,6 +380,11 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
           <span class="hint">Em branco, a proposta usa o texto calculado pela potência e pela quantidade de estações (o texto de exemplo no campo).</span></div>
         <div class="f" id="padrao-valor-campo"><label for="o-padrao-valor">Valor do padrão (R$)</label><input id="o-padrao-valor" data-k="opc.padraoValor" inputmode="decimal" placeholder="Ex.: 4.800,00"></div>
         <span class="hint" id="padrao-valor-hint" style="align-self:end;padding-bottom:10px">Em branco, usa o valor da tabela. Sem valor, a proposta não mostra o valor do padrão.</span>
+        <label class="check" for="o-trafo" style="align-self:end"><input type="checkbox" id="o-trafo" data-k="opc.trafo"> Transformador</label>
+        <div class="f" id="trafo-id-campo"><label for="o-trafo-id">Potência do transformador</label><select id="o-trafo-id" data-k="opc.trafoId"></select></div>
+        <span class="hint full" id="trafo-sugestao" style="margin-top:-4px"></span>
+        <div class="f" id="trafo-valor-campo"><label for="o-trafo-valor">Valor do transformador (R$)</label><input id="o-trafo-valor" data-k="opc.trafoValor" inputmode="decimal" placeholder="Ex.: 3.328,80"></div>
+        <span class="hint" id="trafo-valor-hint" style="align-self:end;padding-bottom:10px">Em branco, usa o valor da tabela de autotransformadores (Ajuste de valores).</span>
       </div>
     </details>
 
@@ -448,6 +453,8 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     <section class="pz-sec"><h3>Estações · valor por unidade</h3><div class="pz-grid" id="pz-est"></div></section>
     <section class="pz-sec"><h3>Totens · valor por unidade</h3><div class="pz-grid" id="pz-tot"></div>
       <p class="hint" style="margin:10px 0 0">A proposta soma um totem por estação, pelo tamanho da estação. A estação de 120 kW não entra em nenhum tamanho e fica sem totem.</p></section>
+    <section class="pz-sec"><h3>Transformadores (autotransformadores) · valor por unidade</h3><div class="pz-grid" id="pz-trf"></div>
+      <p class="hint" style="margin:10px 0 0">Valores iniciais da tabela de autotransformadores com validade até 30/09. IP21/IP23: instalação interna; IP55: instalação externa.</p></section>
     <section class="pz-sec"><h3>Padrões de entrada</h3><div id="pz-pad" style="display:flex;flex-direction:column;gap:8px"></div>
       <div style="margin-top:10px"><button class="btn small" type="button" id="pz-addpad">Adicionar padrão</button></div></section>
   </div>
@@ -510,7 +517,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
       carregador: true,
       totem: false,
       totemDesc: "Totem de piso para fixação da estação de recarga",
-      opc: { padrao: false, padraoId: "", padraoDesc: "", padraoValor: "" },
+      opc: { padrao: false, padraoId: "", padraoDesc: "", padraoValor: "", trafo: false, trafoId: "", trafoValor: "" },
       valorAuto: true,
       infraValor: "",
       tabela: null,
@@ -559,7 +566,9 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
   const KVA = [15, 30, 45, 75, 112.5, 150, 225, 300, 500, 750, 1000, 1500, 2000];
   function fmtKva(x) { return fmt(x, x % 1 ? 1 : 0) + " kVA"; }
   function needTrafo() { return hasCharger() && !state.infraComum && anyCC() && state.site.tensao === "220"; }
-  function trafoTxt() { return String(state.site.trafo || "").trim(); }
+  /* com o opcional Transformador marcado, a potência e o "incluso" vêm dele */
+  function trafoTxt() { const s = state.opc.trafo ? trafoSel() : null; return s ? fmtKva(s.kva) : String(state.site.trafo || "").trim(); }
+  function trafoIncl() { return !!state.site.trafoIncluso || !!state.opc.trafo; }
   /* entrada de energia somando todas as estações com potência preenchida */
   function calcEntrada() {
     const st = allStations().filter(function (e) { return kwOf(e) > 0; });
@@ -623,10 +632,32 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
   const PRECOS_NUM = 1, PRECOS_CACHE = "solturi-tabela-precos-v1";
   const TOTEM_CAT = { ac7: "pequeno", ac23: "pequeno", ac46: "pequeno", dc30: "medio", dc40: "medio", dc60: "grande", dc80: "grande" };
   const TOTENS = [["pequeno", "Totem pequeno", "Estações de 7,4 a 46 kW (CA)"], ["medio", "Totem médio", "Estações de 30 e 40 kW (CC)"], ["grande", "Totem grande", "Estações de 60 e 80 kW (CC)"]];
+  /* autotransformadores (tabela de preços com validade até 30/09): fase, kVA, grau de proteção e valor inicial */
+  const TRAFOS = [
+    ["mono", 4, "IP23", "2.545,83"], ["mono", 4, "IP55", "3.872,96"],
+    ["mono", 6, "IP23", "2.704,70"], ["mono", 6, "IP55", "4.141,16"],
+    ["mono", 8, "IP23", "2.886,42"], ["mono", 8, "IP55", "4.401,08"],
+    ["mono", 10, "IP23", "3.111,82"], ["mono", 10, "IP55", "4.696,13"],
+    ["mono", 12, "IP23", "3.188,96"], ["mono", 12, "IP55", "4.955,00"],
+    ["tri", 15, "IP21", "3.328,80"], ["tri", 15, "IP55", "5.715,00"],
+    ["tri", 20, "IP21", "3.502,08"], ["tri", 20, "IP55", "6.684,96"],
+    ["tri", 25, "IP21", "4.417,12"], ["tri", 25, "IP55", "6.987,68"],
+    ["tri", 30, "IP21", "4.800,90"], ["tri", 30, "IP55", "7.568,00"],
+    ["tri", 40, "IP21", "5.474,31"], ["tri", 40, "IP55", "9.202,14"],
+    ["tri", 50, "IP21", "6.009,18"], ["tri", 50, "IP55", "10.485,64"],
+    ["tri", 75, "IP21", "8.644,92"], ["tri", 75, "IP55", "13.673,08"],
+    ["tri", 90, "IP21", "9.844,20"], ["tri", 90, "IP55", "14.420,24"]
+  ].map(function (t) {
+    const ext = t[2] === "IP55";
+    return { id: t[0] + t[1] + (ext ? "e" : "i"), fase: t[0], kva: t[1], ip: t[2], externo: ext, valor: t[3],
+             tensao: t[0] === "mono" ? "0-127/0-220 V" : "0-380/0-220 V", local: ext ? "externo" : "interno", instal: ext ? "instalação externa" : "instalação interna" };
+  });
+  function trafoNome(x) { return "Autotransformador " + (x.fase === "mono" ? "monofásico" : "trifásico") + " de " + x.kva + " kVA"; }
   function precosPadrao() {
     return {
       estacoes: { ac7: "", ac23: "", ac46: "", dc30: "", dc40: "", dc60: "", dc80: "", dc120: "" },
       totens: { pequeno: "", medio: "", grande: "" },
+      trafos: TRAFOS.reduce(function (a, x) { a[x.id] = x.valor; return a; }, {}),
       padroes: [["mono40", "Monofásico 40 A"], ["tri50", "Trifásico 50 A"], ["tri63", "Trifásico 63 A"], ["tri70", "Trifásico 70 A"], ["tri80", "Trifásico 80 A"], ["tri100", "Trifásico 100 A"], ["tri125", "Trifásico 125 A"]]
         .map(function (p) { return { id: p[0], nome: p[1], valor: "" }; }),
       atualizadoEm: ""
@@ -637,6 +668,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     return {
       estacoes: Object.assign({}, b.estacoes, p.estacoes || {}),
       totens: Object.assign({}, b.totens, p.totens || {}),
+      trafos: Object.assign({}, b.trafos, p.trafos || {}),
       padroes: Array.isArray(p.padroes) ? p.padroes.map(function (x) { return { id: String((x && x.id) || newUid()), nome: String((x && x.nome) || ""), valor: String((x && x.valor) || "") }; }) : b.padroes,
       atualizadoEm: String(p.atualizadoEm || "")
     };
@@ -698,6 +730,19 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     const typed = num(state.opc.padraoValor); if (!isNaN(typed)) return typed;
     const p = padraoSel(); return p ? num(p.valor) : NaN;
   }
+  function trafoSel() { const id = state.opc.trafoId; return id ? TRAFOS.find(function (x) { return x.id === id; }) || null : null; }
+  function trafoTabelaNum(x) { return x ? num((tabelaAtual().trafos || {})[x.id]) : NaN; }
+  function trafoValorNum() {
+    const typed = num(state.opc.trafoValor); if (!isNaN(typed)) return typed;
+    return trafoTabelaNum(trafoSel());
+  }
+  /* menor autotransformador da tabela que atende as estações (kVA = kW × 1,1, como nos requisitos do local) */
+  function trafoSugerido() {
+    const c = calcEntrada(); if (!c) return null;
+    const kw = needTrafo() ? c.ccKw : c.total, kva = kw * 1.1, fase = c.mono ? "mono" : "tri";
+    const x = TRAFOS.find(function (t) { return t.fase === fase && !t.externo && t.kva >= kva; }) || null;
+    return { kw: kw, kva: kva, fase: fase, item: x };
+  }
   function modeloKey(e) { return e.modelo && ESTACOES[e.modelo] ? e.modelo : detectModelo(e); }
   function totemCat(e) {
     const k = modeloKey(e); if (TOTEM_CAT[k]) return TOTEM_CAT[k];
@@ -723,8 +768,10 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     });
     let pad = 0;
     if (state.opc.padrao) { const v = padraoValorNum(); if (isNaN(v)) falta.push(state.opc.padraoId ? "padrão de entrada" : "padrão de entrada (escolha na lista)"); else pad = v; }
+    let trf = 0;
+    if (state.opc.trafo) { const v = trafoValorNum(); if (isNaN(v)) falta.push(state.opc.trafoId ? "transformador" : "transformador (escolha a potência)"); else trf = v; }
     const infra = num(state.infraValor);
-    return { est: est, tot: tot, pad: pad, infra: isNaN(infra) ? 0 : infra, total: est + tot + pad + (isNaN(infra) ? 0 : infra), falta: Array.from(new Set(falta)) };
+    return { est: est, tot: tot, pad: pad, trf: trf, infra: isNaN(infra) ? 0 : infra, total: est + tot + pad + trf + (isNaN(infra) ? 0 : infra), falta: Array.from(new Set(falta)) };
   }
   function syncValor() {
     if (!state.valorAuto || state.tipo === "analisador") return;
@@ -735,6 +782,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     if (supplied()) parts.push("Estações " + money(c.est, 2));
     if (state.totem) parts.push("Totens " + money(c.tot, 2));
     if (state.opc.padrao) parts.push("Padrão " + money(c.pad, 2));
+    if (state.opc.trafo) parts.push("Transformador " + money(c.trf, 2));
     parts.push("Infraestrutura e serviços " + money(c.infra, 2));
     return parts.join(" · ") + (c.falta.length ? ". Sem valor na tabela: " + c.falta.join(", ") + "." : "");
   }
@@ -756,6 +804,13 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
   function opcionais() {
     const arr = [];
     if (state.opc.padrao) arr.push({ titulo: "Padrão de entrada", desc: padraoDesc(), curto: padraoCurto(), valor: padraoValorTxt() });
+    if (state.opc.trafo) {
+      const x = trafoSel(), v = trafoValorNum();
+      arr.push(x
+        ? { titulo: "Transformador " + fmtKva(x.kva), desc: trafoNome(x) + ", " + x.tensao + ", 60 Hz, grau de proteção " + x.ip + ", para " + x.instal + ".",
+            curto: trafoNome(x) + ", " + x.tensao + ", " + x.ip + " (" + x.instal + ").", valor: isNaN(v) ? "" : money(v, 2) }
+        : { titulo: "Transformador", desc: "[escolha a potência do transformador]", curto: "[escolha a potência do transformador]", valor: isNaN(v) ? "" : money(v, 2) });
+    }
     return arr;
   }
   function naoList() {
@@ -806,6 +861,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     const t = String(m.titulo || "").toLowerCase();
     if (m.auto || /esta[cç]/.test(t) || /carregador/.test(t)) return "charger";
     if (/totem|pedestal/.test(t)) return "totem";
+    if (/transformador/.test(t)) return "bolt";
     if (/padr[aã]o/.test(t)) return "panel";
     if (/smart|gest[aã]o de carga/.test(t)) return "gauge";
     if (/eletrocalha|calha|eletroduto|leito|perfilado/.test(t)) return "tray";
@@ -902,7 +958,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     const pot = String(state.estacao.potencia || "").trim();
     const steps = [
       needTrafo()
-        ? ["Quadro geral do local e transformador", "Transformador 220/380 V" + (trafoTxt() ? " de " + esc(trafoTxt()) : "") + " (" + (state.site.trafoIncluso ? "incluso" : "não incluso") + ") e disjuntor dedicado."]
+        ? ["Quadro geral do local e transformador", "Transformador 220/380 V" + (trafoTxt() ? " de " + esc(trafoTxt()) : "") + " (" + (trafoIncl() ? "incluso" : "não incluso") + ") e disjuntor dedicado."]
         : ["Quadro geral do local", "Derivação por disjuntor dedicado, independente dos demais circuitos da instalação."]
     ].concat([
       state.smart ? ["Quadro Smart Charging", "Controlador de carga, transformadores de corrente no alimentador e comunicação OCPP com as estações."]
@@ -930,7 +986,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
         '<div class="kv"><small>Potência disponível</small><b>' + or(String(s.potenciaDisp || "").trim() || (function () { const k = kwTotal(); return hasCharger() && k > 0 ? kwTxt(k) : ""; })(), "potência") + '</b></div>' +
         '<div class="kv"><small>Circuito necessário</small><b>' + or(s.circuito, "corrente") + '</b></div>' +
         '<div class="kv"><small>Internet</small><b>' + or(s.internet, "conexão") + '</b></div>' +
-      '</div>' + (needTrafo() ? '<p style="margin:0;padding-top:8px;border-top:1px solid #CBD4E3;font-size:12.5px;line-height:1.4;color:#B5560C"><b style="font-weight:600">Atenção:</b> estações de corrente contínua operam em 380 V. Com rede de 220 V, o local precisa de transformador elevador 220/380 V' + (trafoTxt() ? ' de ' + esc(trafoTxt()) : '') + ', ' + (state.site.trafoIncluso ? 'incluso nesta proposta.' : 'não incluso nesta proposta.') + '</p>' : '') + '</div>' +
+      '</div>' + (needTrafo() ? '<p style="margin:0;padding-top:8px;border-top:1px solid #CBD4E3;font-size:12.5px;line-height:1.4;color:#B5560C"><b style="font-weight:600">Atenção:</b> estações de corrente contínua operam em 380 V. Com rede de 220 V, o local precisa de transformador elevador 220/380 V' + (trafoTxt() ? ' de ' + esc(trafoTxt()) : '') + ', ' + (trafoIncl() ? 'incluso nesta proposta.' : 'não incluso nesta proposta.') + '</p>' : '') + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:12px"><span class="pg-label">ARQUITETURA PROPOSTA</span><div>' + stepsHtml + '</div></div>' +
       '<div style="display:flex;flex-direction:column;gap:12px;border-top:1px solid #DCE3EE;padding-top:18px"><span class="pg-label">PROTEÇÕES E CRITÉRIOS</span><div class="grid2" style="row-gap:14px">' +
         prot("Proteção diferencial", "DR 30 mA tipo B por ponto, ou tipo A com detecção de corrente contínua (RDC-DD) integrada ao carregador. Tipo AC não é admitido.") +
@@ -1381,6 +1437,12 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     document.getElementById("padrao-sugestao").textContent = ce ? "Pelo cálculo das estações: ligação " + ce.lig + ", disjuntor geral de " + ce.disj + " A." : "";
     const ps = padraoSel(), pvi = document.getElementById("o-padrao-valor"), psv = ps ? num(ps.valor) : NaN;
     pvi.placeholder = !isNaN(psv) ? "Tabela: " + fmt(psv, 2) : "Ex.: 4.800,00";
+    const sg = trafoSugerido();
+    document.getElementById("trafo-sugestao").textContent = !sg ? "Preencha a potência das estações para ver o transformador sugerido." :
+      sg.item ? "Pelo cálculo das estações (" + kwTxt(sg.kw) + "): " + trafoNome(sg.item).replace("Autotransformador", "autotransformador") + " ou maior." :
+      "Pelo cálculo das estações (" + kwTxt(sg.kw) + ", cerca de " + fmt(sg.kva, 0) + " kVA), nenhum autotransformador " + (sg.fase === "mono" ? "monofásico" : "trifásico") + " da tabela atende.";
+    const tv = trafoTabelaNum(trafoSel());
+    document.getElementById("o-trafo-valor").placeholder = !isNaN(tv) ? "Tabela: " + fmt(tv, 2) : "Ex.: 3.328,80";
     const fv = document.getElementById("f-valor"), auto = !!state.valorAuto;
     fv.readOnly = auto;
     if (auto && document.activeElement !== fv) fv.value = state.valor || "";
@@ -1408,14 +1470,23 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     }).join("");
     sel.value = state.opc.padraoId || "";
   }
+  function renderTrafoOpts() {
+    const sel = document.getElementById("o-trafo-id");
+    function opt(x) { const v = trafoTabelaNum(x); return '<option value="' + x.id + '">' + x.kva + " kVA · " + x.local + " (" + x.ip + ")" + (isNaN(v) ? "" : " · " + esc(money(v, 2))) + '</option>'; }
+    function grp(f, lbl) { return '<optgroup label="' + lbl + '">' + TRAFOS.filter(function (x) { return x.fase === f; }).map(opt).join("") + '</optgroup>'; }
+    sel.innerHTML = '<option value="">Escolha a potência</option>' + grp("mono", "Monofásico 0-127/0-220 V") + grp("tri", "Trifásico 0-380/0-220 V");
+    sel.value = state.opc.trafoId || "";
+  }
   function syncOpc() {
     document.getElementById("padrao-id-campo").hidden = !state.opc.padrao;
     document.getElementById("totem-campos").hidden = !state.totem;
     ["padrao-desc-campo", "padrao-valor-campo", "padrao-valor-hint"].forEach(function (id) { document.getElementById(id).hidden = !state.opc.padrao; });
+    ["trafo-id-campo", "trafo-sugestao", "trafo-valor-campo", "trafo-valor-hint"].forEach(function (id) { document.getElementById(id).hidden = !state.opc.trafo; });
   }
   function fillForm() {
     applyTipo();
     renderPadraoOpts();
+    renderTrafoOpts();
     form.querySelectorAll("[data-k]").forEach(function (el) {
       const v = getPath(state, el.dataset.k);
       if (el.type === "checkbox") el.checked = !!v; else el.value = v == null ? "" : v;
@@ -1432,7 +1503,8 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
       setPath(state, el.dataset.k, el.type === "checkbox" ? el.checked : el.value);
       if (el.dataset.k === "numero") state.numeroAuto = false;
       if (el.dataset.k === "carregador") renderMods();
-      if (el.dataset.k === "totem" || el.dataset.k === "opc.padrao") syncOpc();
+      if (el.dataset.k === "opc.trafo" && el.checked && !state.opc.trafoId) { const sg = trafoSugerido(); if (sg && sg.item) { state.opc.trafoId = sg.item.id; document.getElementById("o-trafo-id").value = sg.item.id; } }
+      if (el.dataset.k === "totem" || el.dataset.k === "opc.padrao" || el.dataset.k === "opc.trafo") syncOpc();
       if (el.dataset.k === "valorAuto" && el.checked && !state.tabela) state.tabela = clonePrecos();
       if (el.dataset.k === "estacao.modelo" && ESTACOES[el.value]) { Object.assign(state.estacao, ESTACOES[el.value]); if (!String(state.estacao.linha || "").trim()) state.estacao.linha = "WEMOB WEG"; requisitos(); fillForm(); }
       document.getElementById("trafo-aviso").hidden = !needTrafo();
@@ -1685,7 +1757,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     precos = normPrecos(p);
     try { localStorage.setItem(PRECOS_CACHE, JSON.stringify(precos)); } catch (e) { /* sem cache */ }
     if (state.valorAuto && (!doServidor || !state.tabelaFixa)) state.tabela = clonePrecos();
-    renderPadraoOpts(); saveDraft(); schedule();
+    renderPadraoOpts(); renderTrafoOpts(); saveDraft(); schedule();
   }
   const dlg = document.getElementById("dlg-precos"), pzStatus = document.getElementById("pz-status");
   let pzRasc = null;
@@ -1700,6 +1772,9 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     }).join("");
     document.getElementById("pz-tot").innerHTML = TOTENS.map(function (t) {
       return pzRow(t[1], t[2], 'data-pz="tot" data-k="' + t[0] + '" aria-label="Valor do ' + t[1].toLowerCase() + '"', pzRasc.totens[t[0]]);
+    }).join("");
+    document.getElementById("pz-trf").innerHTML = TRAFOS.map(function (x) {
+      return pzRow((x.fase === "mono" ? "Mono " : "Tri ") + x.kva + " kVA · " + x.local, x.ip + " · " + x.tensao, 'data-pz="trf" data-k="' + x.id + '" aria-label="Valor do ' + esc(trafoNome(x).toLowerCase()) + ', ' + x.local + '"', pzRasc.trafos[x.id]);
     }).join("");
     document.getElementById("pz-pad").innerHTML = pzRasc.padroes.map(function (p, i) {
       return '<div class="pz-pad"><input data-pz="padn" data-i="' + i + '" aria-label="Nome do padrão ' + (i + 1) + '" placeholder="Ex.: Trifásico 63 A" value="' + esc(p.nome) + '">' +
@@ -1718,6 +1793,7 @@ dialog.precos::backdrop { background: rgba(5, 21, 32, .75); backdrop-filter: blu
     const el = e.target, t = el.dataset.pz; if (!t) return;
     if (t === "est") pzRasc.estacoes[el.dataset.k] = el.value;
     else if (t === "tot") pzRasc.totens[el.dataset.k] = el.value;
+    else if (t === "trf") pzRasc.trafos[el.dataset.k] = el.value;
     else if (t === "padn") pzRasc.padroes[+el.dataset.i].nome = el.value;
     else if (t === "padv") pzRasc.padroes[+el.dataset.i].valor = el.value;
   });

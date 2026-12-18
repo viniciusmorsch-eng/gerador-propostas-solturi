@@ -8,12 +8,13 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 - Preencha os dados no formulário à esquerda; a prévia das páginas A4 atualiza na hora.
 - **Tipo de proposta:** recarga veicular, instalação (a estação é do cliente e aparece como "fornecida pelo cliente") ou analisador de potência.
 - **Adicionar estação** (em Estação e plataforma) inclui modelos diferentes na mesma proposta, até 6. Requisitos do local, padrão de entrada e transformador somam todas as estações.
-- **Opcionais** (totem, Smart Charging e padrão de entrada): só aparecem na proposta quando marcados, e aparecem como inclusos no valor.
+- **Opcionais** (totem, Smart Charging, padrão de entrada e transformador): só aparecem na proposta quando marcados, e aparecem como inclusos no valor.
+- **Transformador**: ao marcar, escolha a potência ao lado (autotransformadores monofásicos de 4 a 12 kVA e trifásicos de 15 a 90 kVA, instalação interna ou externa). O site já sugere a potência pelas estações. O valor vem da tabela de autotransformadores em Ajuste de valores (preços iniciais da tabela com validade até 30/09) e pode ser substituído na proposta.
 - O texto do **padrão de entrada** é calculado pela potência e pela quantidade de estações, e pode ser substituído. O valor do padrão é opcional: em branco, a proposta não mostra valor.
 - **Gerar proposta** abre a proposta pronta em outra guia, com os botões **Imprimir** e **Salvar PDF**. Se o navegador bloquear a guia, permita pop-ups para o site.
 - **Baixar PDF** gera o arquivo direto no navegador. **Baixar HTML** gera um arquivo para abrir e imprimir (Ctrl+P › Salvar como PDF).
-- **Ajuste de valores** abre a tabela de preços: valor por unidade de cada estação WEMOB, dos totens (pequeno: 7,4 a 46 kW CA; médio: 30 e 40 kW CC; grande: 60 e 80 kW CC) e dos padrões de entrada. A tabela fica salva na planilha como o registro Nº 1, do tipo "precos" (não apagar).
-- Com **Calcular pelo ajuste de valores** marcado (padrão nas propostas novas), o valor total é a soma de estações + um totem por estação + padrão escolhido + infraestrutura e serviços. Cada proposta guarda os preços da época: mudar a tabela não altera propostas já salvas.
+- **Ajuste de valores** abre a tabela de preços: valor por unidade de cada estação WEMOB, dos totens (pequeno: 7,4 a 46 kW CA; médio: 30 e 40 kW CC; grande: 60 e 80 kW CC), dos autotransformadores e dos padrões de entrada. A tabela fica salva na planilha como o registro Nº 1, do tipo "precos" (não apagar).
+- Com **Calcular pelo ajuste de valores** marcado (padrão nas propostas novas), o valor total é a soma de estações + um totem por estação + padrão escolhido + transformador + infraestrutura e serviços. Cada proposta guarda os preços da época: mudar a tabela não altera propostas já salvas.
 - **Salvar proposta** grava a proposta na planilha Google "Propostas Solturi" (uma linha por proposta). Qualquer navegador ou computador que abrir o site vê a mesma lista, que atualiza a cada 30 segundos.
 - Se dois usuários tentarem salvar o mesmo número ao mesmo tempo, a segunda proposta é salva automaticamente com o próximo número livre.
 - A numeração começa em 203 e segue a partir da maior proposta salva.
