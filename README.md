@@ -11,7 +11,7 @@ Site para montar propostas comerciais da Solturi Energia Solar (recarga veicular
 - **Trocar senha:** apague o código da coluna Senha e digite a senha nova.
 - **Bloquear alguém:** mude Ativo para Não. A pessoa sai na próxima ação no site.
 - Depois de 5 senhas erradas, o usuário fica bloqueado por 15 minutos.
-- A coluna **Usuário** da aba Propostas mostra quem salvou cada proposta por último.
+- Cada proposta guarda **quem a criou** (coluna Criado por, gravada no primeiro salvamento e que não muda mais) e **quem a alterou por último** (coluna Atualizado por). Na lista de propostas salvas aparece "por Nome" de quem criou; a busca também acha pelo autor. Propostas salvas antes do login ficam sem autor registrado.
 - O código do site fica público no GitHub (o repositório é público). O que fica protegido pelo login são os dados da planilha: propostas salvas e tabela de preços.
 
 ## Como usar

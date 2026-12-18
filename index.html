@@ -286,7 +286,7 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
    <div class="form-col">
     <details class="sec" open>
       <summary>Propostas salvas</summary>
-      <input type="search" id="saved-busca" class="saved-busca" placeholder="Buscar por número ou cliente" aria-label="Buscar proposta salva">
+      <input type="search" id="saved-busca" class="saved-busca" placeholder="Buscar por número, cliente ou autor" aria-label="Buscar proposta salva">
       <div class="saved" id="saved-list"></div>
     </details>
 
@@ -1799,13 +1799,16 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
     if (!db) { savedEl.innerHTML = '<p class="saved-empty">As propostas salvas aparecem aqui quando o armazenamento está disponível.</p>'; return; }
     if (!savedDocs.length) { savedEl.innerHTML = '<p class="saved-empty">Nenhuma proposta salva ainda. Preencha os dados e clique em “Salvar proposta”.</p>'; return; }
     const busca = String((document.getElementById("saved-busca") || {}).value || "").trim().toLowerCase();
-    const docs = !busca ? savedDocs : savedDocs.filter(function (d) { return (String(d.numero) + " " + String(d.cliente || "")).toLowerCase().indexOf(busca) >= 0; });
+    const docs = !busca ? savedDocs : savedDocs.filter(function (d) { return (String(d.numero) + " " + String(d.cliente || "") + " " + String(d.criadoPorNome || d.criadoPor || "")).toLowerCase().indexOf(busca) >= 0; });
     if (!docs.length) { savedEl.innerHTML = '<p class="saved-empty">Nenhuma proposta encontrada para essa busca.</p>'; return; }
     savedEl.innerHTML = docs.map(function (d) {
       const v = num(d.valor);
       const tk = d.tipo || (d.state && d.state.tipo);
       const tp = tk === "analisador" ? "Analisador" : tk === "instalacao" ? "Instalação" : "Recarga";
-      return '<div class="saved-row"><div><b>Nº ' + esc(d.numero) + ' · ' + esc(d.cliente || "sem cliente") + '</b><span><span class="saved-tipo">' + tp + '</span> · ' + (isNaN(v) ? "sem valor" : money(v, 2)) + ' · ' + esc(d.emissao || "") + '</span></div><button type="button" class="btn small" data-open="' + esc(d.numero) + '">Abrir</button></div>';
+      const autor = d.criadoPorNome || d.criadoPor || "";
+      const alt = d.atualizadoPorNome || d.atualizadoPor || "";
+      const dica = (autor ? "Criada por " + autor : "Autor não registrado") + (alt && alt !== autor ? " · alterada por último por " + alt : "");
+      return '<div class="saved-row" title="' + esc(dica) + '"><div><b>Nº ' + esc(d.numero) + ' · ' + esc(d.cliente || "sem cliente") + '</b><span><span class="saved-tipo">' + tp + '</span> · ' + (isNaN(v) ? "sem valor" : money(v, 2)) + ' · ' + esc(d.emissao || "") + (autor ? ' · por ' + esc(autor) : '') + '</span></div><button type="button" class="btn small" data-open="' + esc(d.numero) + '">Abrir</button></div>';
     }).join("");
   }
   savedEl.addEventListener("click", function (e) {
@@ -1815,7 +1818,8 @@ body.travado .bar, body.travado .layout { visibility: hidden; }
     state = normalize(JSON.parse(JSON.stringify(d.state || {})));
     state.numeroAuto = false;
     dirty = false; saveDraft(); fillForm(); render();
-    say("Proposta Nº " + state.numero + " aberta.");
+    const autor = d.criadoPorNome || d.criadoPor || "";
+    say("Proposta Nº " + state.numero + " aberta." + (autor ? " Criada por " + autor + "." : ""));
   });
   renderSaved();
   document.getElementById("saved-busca").addEventListener("input", function (e) { e.stopPropagation(); renderSaved(); });

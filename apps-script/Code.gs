@@ -7,9 +7,11 @@
  * Para criar um usuário, preencha Login, Nome e Senha numa linha nova (Ativo: Sim).
  * A senha digitada é trocada automaticamente por um código (hash) e deixa de ficar legível na planilha.
  * Para bloquear alguém, mude Ativo para Não: a pessoa sai na próxima ação.
+ * Cada proposta guarda quem a criou (Criado por, fixo) e quem a alterou por último (Atualizado por).
  */
 const ABA = "Propostas";
-const CABECALHO = ["Número", "Tipo", "Cliente", "Valor", "Emissão", "Atualizado em", "ID", "Dados", "Usuário"];
+const CABECALHO = ["Número", "Tipo", "Cliente", "Valor", "Emissão", "Atualizado em", "ID", "Dados", "Criado por", "Atualizado por"];
+const COL_CRIADO = 9, COL_ATUALIZADO = 10;
 const PRIMEIRO_NUMERO = 203;
 
 const ABA_USUARIOS = "Usuarios";
@@ -51,8 +53,12 @@ function aba_() {
     sh.appendRow(CABECALHO);
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, CABECALHO.length).setFontWeight("bold");
-  } else if (sh.getRange(1, CABECALHO.length).getValue() === "") {
-    sh.getRange(1, CABECALHO.length).setValue(CABECALHO[CABECALHO.length - 1]).setFontWeight("bold");
+  } else {
+    const cab = sh.getRange(1, COL_CRIADO, 1, 2);
+    const atual = cab.getValues()[0];
+    if (atual[0] !== CABECALHO[COL_CRIADO - 1] || atual[1] !== CABECALHO[COL_ATUALIZADO - 1]) {
+      cab.setValues([[CABECALHO[COL_CRIADO - 1], CABECALHO[COL_ATUALIZADO - 1]]]).setFontWeight("bold");
+    }
   }
   return sh;
 }
@@ -184,11 +190,26 @@ function login_(req) {
 
 /* ---------- propostas ---------- */
 
+/** Nome de cada login (aba Usuarios), para mostrar quem criou e quem alterou. */
+function nomes_() {
+  const sh = abaUsuarios_(), n = sh.getLastRow() - 1, out = {};
+  if (n < 1) return out;
+  sh.getRange(2, 1, n, 2).getValues().forEach(function (r) {
+    const l = String(r[0] || "").trim();
+    if (l) out[l.toLowerCase()] = String(r[1] || "").trim() || l;
+  });
+  return out;
+}
+
 function lista_() {
+  const nomes = nomes_();
+  const nome = function (l) { l = String(l || "").trim(); return l ? nomes[l.toLowerCase()] || l : ""; };
   return linhas_().filter(function (r) { return r[0] !== ""; }).map(function (r) {
     let state = {};
     try { state = JSON.parse(r[7] || "{}"); } catch (err) {}
-    return { numero: Number(r[0]), tipo: r[1], cliente: r[2], valor: String(r[3]), emissao: String(r[4]), atualizadoEm: String(r[5]), uid: r[6], state: state };
+    return { numero: Number(r[0]), tipo: r[1], cliente: r[2], valor: String(r[3]), emissao: String(r[4]), atualizadoEm: String(r[5]), uid: r[6], state: state,
+             criadoPor: String(r[COL_CRIADO - 1] || ""), criadoPorNome: nome(r[COL_CRIADO - 1]),
+             atualizadoPor: String(r[COL_ATUALIZADO - 1] || ""), atualizadoPorNome: nome(r[COL_ATUALIZADO - 1]) };
   }).sort(function (a, b) { return b.numero - a.numero; });
 }
 
@@ -212,9 +233,11 @@ function salva_(p, quem) {
         return { ok: false, conflict: true, next: max + 1 };
       }
     }
-    const valores = [[numero, p.tipo || "", p.cliente || "", p.valor || "", p.emissao || "", p.atualizadoEm || new Date().toISOString(), p.uid || "", JSON.stringify(p.state || {}), quem.login]];
+    /* quem criou fica gravado no primeiro salvamento e não muda mais; quem alterou por último muda a cada salvamento */
+    const criadoPor = linha > 0 ? String(sh.getRange(linha, COL_CRIADO).getValue() || "") : quem.login;
+    const valores = [[numero, p.tipo || "", p.cliente || "", p.valor || "", p.emissao || "", p.atualizadoEm || new Date().toISOString(), p.uid || "", JSON.stringify(p.state || {}), criadoPor, quem.login]];
     const destino = linha > 0 ? linha : sh.getLastRow() + 1;
-    sh.getRange(destino, 3, 1, 7).setNumberFormat("@");
+    sh.getRange(destino, 3, 1, CABECALHO.length - 2).setNumberFormat("@");
     sh.getRange(destino, 1, 1, CABECALHO.length).setValues(valores);
     return { ok: true, numero: numero };
   } finally {
