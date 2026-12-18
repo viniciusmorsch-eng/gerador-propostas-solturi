@@ -8,6 +8,8 @@
  * A senha digitada é trocada automaticamente por um código (hash) e deixa de ficar legível na planilha.
  * Para bloquear alguém, mude Ativo para Não: a pessoa sai na próxima ação.
  * Cada proposta guarda quem a criou (Criado por, fixo) e quem a alterou por último (Atualizado por).
+ * Função (coluna E): ADMIN acessa tudo; SUPERVISOR usa os preços já definidos, sem alterar valores
+ * (não abre o Ajuste de valores nem muda campos em R$ das propostas). Em branco vale como SUPERVISOR.
  */
 const ABA = "Propostas";
 const CABECALHO = ["Número", "Tipo", "Cliente", "Valor", "Emissão", "Atualizado em", "ID", "Dados", "Criado por", "Atualizado por"];
@@ -15,7 +17,8 @@ const COL_CRIADO = 9, COL_ATUALIZADO = 10;
 const PRIMEIRO_NUMERO = 203;
 
 const ABA_USUARIOS = "Usuarios";
-const CAB_USUARIOS = ["Login", "Nome", "Senha", "Ativo"];
+const CAB_USUARIOS = ["Login", "Nome", "Senha", "Ativo", "Função"];
+const FUNCOES = ["ADMIN", "SUPERVISOR"];
 const SESSAO_DIAS = 7;
 const MAX_TENTATIVAS = 5, BLOQUEIO_MIN = 15;
 const HASH_PREFIXO = "sha256$", HASH_VOLTAS = 200;
@@ -76,6 +79,13 @@ function json_(obj) {
 
 /* ---------- usuários e senhas ---------- */
 
+const NOTA_USUARIOS = "Para criar um usuário: Login, Nome e Senha numa linha nova, Ativo = Sim e Função = ADMIN ou SUPERVISOR. A senha vira um código ao ser usada.";
+
+function validacaoFuncao_(sh) {
+  const regra = SpreadsheetApp.newDataValidation().requireValueInList(FUNCOES, true).setAllowInvalid(false).build();
+  sh.getRange(2, 5, 200, 1).setDataValidation(regra);
+}
+
 function abaUsuarios_() {
   const ss = planilha_();
   let sh = ss.getSheetByName(ABA_USUARIOS);
@@ -85,10 +95,25 @@ function abaUsuarios_() {
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, CAB_USUARIOS.length).setFontWeight("bold");
     sh.getRange(2, 1, 200, CAB_USUARIOS.length).setNumberFormat("@");
-    sh.getRange(1, 6).setValue("Para criar um usuário: Login, Nome e Senha numa linha nova, Ativo = Sim. A senha vira um código ao ser usada.");
+    validacaoFuncao_(sh);
+    sh.getRange(1, 7).setValue(NOTA_USUARIOS);
+  } else if (sh.getRange(1, 5).getValue() !== "Função") {
+    /* aba criada antes das funções: quem já estava cadastrado tinha acesso total, então vira ADMIN */
+    const n = sh.getLastRow() - 1;
+    if (n > 0) {
+      const rg = sh.getRange(2, 1, n, 5), vals = rg.getValues();
+      const fun = vals.map(function (r) { return [String(r[0] || "").trim() ? (FUNCOES.indexOf(String(r[4] || "").trim().toUpperCase()) >= 0 ? String(r[4]).trim().toUpperCase() : "ADMIN") : ""]; });
+      sh.getRange(2, 5, n, 1).setValues(fun);
+    }
+    if (String(sh.getRange(1, 6).getValue()).indexOf("Para criar um usuário") === 0) sh.getRange(1, 6).setValue("");
+    sh.getRange(1, 5).setValue("Função").setFontWeight("bold");
+    sh.getRange(1, 7).setValue(NOTA_USUARIOS);
+    validacaoFuncao_(sh);
   }
   return sh;
 }
+
+function funcao_(v) { return String(v || "").trim().toUpperCase() === "ADMIN" ? "ADMIN" : "SUPERVISOR"; }
 
 function hash_(senha, sal) {
   let h = sal + ":" + senha;
@@ -144,7 +169,7 @@ function usuario_(login) {
   const alvo = String(login || "").trim().toLowerCase();
   if (!alvo) return null;
   const r = sh.getRange(2, 1, n, CAB_USUARIOS.length).getValues().find(function (x) { return String(x[0]).trim().toLowerCase() === alvo; });
-  return r ? { login: String(r[0]).trim(), nome: String(r[1] || "").trim() || String(r[0]).trim(), senha: String(r[2] || ""), ativo: ativo_(r[3]) } : null;
+  return r ? { login: String(r[0]).trim(), nome: String(r[1] || "").trim() || String(r[0]).trim(), senha: String(r[2] || ""), ativo: ativo_(r[3]), funcao: funcao_(r[4]) } : null;
 }
 
 /* ---------- sessões ---------- */
@@ -159,7 +184,7 @@ function sessao_(token) {
   if (!s || s.exp < Date.now()) { props.deleteProperty("s:" + token); return null; }
   const u = usuario_(s.login);
   if (!u || !u.ativo) { props.deleteProperty("s:" + token); return null; }
-  return { login: u.login, nome: u.nome };
+  return { login: u.login, nome: u.nome, funcao: u.funcao };
 }
 
 function limparSessoes_() {
@@ -185,7 +210,7 @@ function login_(req) {
   limparSessoes_();
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
   PropertiesService.getScriptProperties().setProperty("s:" + token, JSON.stringify({ login: u.login, exp: Date.now() + SESSAO_DIAS * 86400000 }));
-  return { ok: true, token: token, nome: u.nome, login: u.login };
+  return { ok: true, token: token, nome: u.nome, login: u.login, funcao: u.funcao };
 }
 
 /* ---------- propostas ---------- */
@@ -213,12 +238,25 @@ function lista_() {
   }).sort(function (a, b) { return b.numero - a.numero; });
 }
 
+/* Campos de valor que o SUPERVISOR não pode mudar: cálculo automático, infraestrutura, valores digitados
+   do padrão e do transformador, valores dos itens orçados e o valor total digitado à mão. */
+function valoresProtegidos_(st) {
+  st = st || {};
+  const opc = st.opc || {}, itens = st.itens || {};
+  const manual = st.tipo === "analisador" || st.valorAuto !== true;
+  const grupos = (Array.isArray(itens.grupos) ? itens.grupos : []).map(function (g) { return String((g && g.valor) || "").trim(); }).filter(Boolean);
+  return JSON.stringify([st.valorAuto === true, String(st.infraValor || "").trim(), String(opc.padraoValor || "").trim(), String(opc.trafoValor || "").trim(), grupos, manual ? String(st.valor || "").trim() : ""]);
+}
+const VALORES_NOVA = JSON.stringify([true, "", "", "", [], ""]);
+
 function salva_(p, quem) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const numero = Number(p.numero);
     if (!numero) return { ok: false, erro: "número inválido" };
+    const ehTabela = numero === 1 || p.tipo === "precos";
+    if (ehTabela && quem.funcao !== "ADMIN") return { ok: false, proibido: true, erro: "Só administradores podem alterar a tabela de preços." };
     const sh = aba_();
     const dados = linhas_();
     let max = PRIMEIRO_NUMERO - 1, linha = -1;
@@ -232,6 +270,11 @@ function salva_(p, quem) {
       if (uidExistente && p.uid && uidExistente !== p.uid) {
         return { ok: false, conflict: true, next: max + 1 };
       }
+    }
+    if (!ehTabela && quem.funcao !== "ADMIN") {
+      let antes = VALORES_NOVA;
+      if (linha > 0) { try { antes = valoresProtegidos_(JSON.parse(sh.getRange(linha, 8).getValue() || "{}")); } catch (err) { antes = VALORES_NOVA; } }
+      if (valoresProtegidos_(p.state) !== antes) return { ok: false, proibido: true, erro: "Supervisores não podem alterar valores. Use os valores da tabela ou peça a um administrador." };
     }
     /* quem criou fica gravado no primeiro salvamento e não muda mais; quem alterou por último muda a cada salvamento */
     const criadoPor = linha > 0 ? String(sh.getRange(linha, COL_CRIADO).getValue() || "") : quem.login;
